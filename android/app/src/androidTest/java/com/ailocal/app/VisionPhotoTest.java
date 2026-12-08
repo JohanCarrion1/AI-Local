@@ -52,7 +52,7 @@ public class VisionPhotoTest {
       if ("true".equals(evaluate(js))) return;
       Thread.sleep(200);
     }
-    fail(js + "\n" + evaluate("document.body.innerText"));
+    fail(js + "\n" + evaluate("document.body.innerText") + "\nERRORS=" + evaluate("JSON.stringify({e:window.__errors,n:messages.length,r:running,s:document.getElementById('send').disabled})"));
   }
 
   private Uri photo(int color) throws Exception {

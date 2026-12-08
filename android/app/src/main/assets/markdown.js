@@ -1,6 +1,8 @@
 /* Safe Markdown renderer + syntax highlighter. Builds DOM nodes only; model output is never
    assigned to innerHTML. Exposes window.Md. */
 (() => {
+  window.__errors = [];
+  window.addEventListener("error", (e) => window.__errors.push(e.message + " @" + String(e.filename).split("/").pop() + ":" + e.lineno));
   const el = (tag, cls, text) => {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
