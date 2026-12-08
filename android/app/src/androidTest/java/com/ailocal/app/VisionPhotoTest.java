@@ -79,6 +79,7 @@ public class VisionPhotoTest {
                 Activity.RESULT_OK,
                 new Intent().setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)));
     evaluate("document.getElementById('attach').click()");
+    evaluate("document.querySelector('.attach-item').click()");
     await("!!attachment && attachment.status==='ready' && !imagePreparing", 30);
     await("document.getElementById('attachmentPreview').naturalWidth>0", 10);
   }

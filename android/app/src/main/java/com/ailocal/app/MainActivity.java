@@ -547,6 +547,95 @@ public class MainActivity extends Activity {
         if (inferenceService != null) inferenceService.stopGeneration();
         return;
       }
+      if (action.equals("attachFile")) {
+        runOnUiThread(
+            () -> {
+              try {
+                pickerSessionId = new JSONObject(payload).optString("sessionId");
+              } catch (JSONException e) {
+                pickerSessionId = "";
+              }
+              Intent intent =
+                  new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                      .setType("*/*")
+                      .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                      .addCategory(Intent.CATEGORY_OPENABLE);
+              startActivityForResult(intent, 13);
+            });
+        return;
+      }
+      if (action.equals("folderPick")) {
+        runOnUiThread(
+            () -> {
+              Intent intent =
+                  new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+                      .addFlags(
+                          Intent.FLAG_GRANT_READ_URI_PERMISSION
+                              | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                              | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                              | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+              startActivityForResult(intent, 14);
+            });
+        return;
+      }
+      if (action.equals("folderClear")) {
+        String old = getSharedPreferences("folder", MODE_PRIVATE).getString("uri", "");
+        getSharedPreferences("folder", MODE_PRIVATE).edit().clear().apply();
+        if (!old.isEmpty()) {
+          try {
+            getContentResolver()
+                .releasePersistableUriPermission(
+                    Uri.parse(old),
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+          } catch (Exception ignored) {
+          }
+        }
+        folderEvent();
+        return;
+      }
+      if (action.equals("folderStatus")) {
+        folderEvent();
+        return;
+      }
+      if (action.equals("fs")) {
+        io.execute(
+            () -> {
+              JSONObject result = new JSONObject();
+              try {
+                JSONObject req = new JSONObject(payload);
+                String uri = getSharedPreferences("folder", MODE_PRIVATE).getString("uri", "");
+                if (uri.isEmpty()) {
+                  result.put("ok", false).put("error", "No hay carpeta compartida.");
+                } else {
+                  result = new FolderAccess(getContentResolver(), Uri.parse(uri)).run(req);
+                }
+                result.put("id", req.optString("id"));
+              } catch (Exception e) {
+                try {
+                  result.put("ok", false).put("error", String.valueOf(e.getMessage()));
+                } catch (JSONException ignored) {
+                }
+              }
+              event("fsresult", result);
+            });
+        return;
+      }
+      if (action.equals("openLink")) {
+        try {
+          String url = new JSONObject(payload).optString("url");
+          if (url.startsWith("https://") || url.startsWith("http://"))
+            runOnUiThread(
+                () -> {
+                  try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                  } catch (Exception e) {
+                    event("error", "No hay una app para abrir el enlace.");
+                  }
+                });
+        } catch (JSONException ignored) {
+        }
+        return;
+      }
       if (action.equals("image")) {
         runOnUiThread(
             () -> {
@@ -805,6 +894,34 @@ public class MainActivity extends Activity {
   @Override
   protected void onActivityResult(int request, int result, Intent data) {
     super.onActivityResult(request, result, data);
+    if (request == 13) {
+      if (result != RESULT_OK || data == null) return;
+      java.util.List<Uri> uris = new java.util.ArrayList<>();
+      if (data.getClipData() != null)
+        for (int i = 0; i < Math.min(5, data.getClipData().getItemCount()); i++)
+          uris.add(data.getClipData().getItemAt(i).getUri());
+      else if (data.getData() != null) uris.add(data.getData());
+      String session = pickerSessionId;
+      io.execute(
+          () -> {
+            for (Uri u : uris) event("attachment", readAttachment(u, session));
+          });
+      return;
+    }
+    if (request == 14) {
+      if (result != RESULT_OK || data == null || data.getData() == null) return;
+      Uri tree = data.getData();
+      try {
+        getContentResolver()
+            .takePersistableUriPermission(
+                tree, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        getSharedPreferences("folder", MODE_PRIVATE).edit().putString("uri", tree.toString()).apply();
+      } catch (Exception e) {
+        event("error", "No se pudo guardar el permiso de la carpeta: " + e.getMessage());
+      }
+      folderEvent();
+      return;
+    }
     if (request == 12) {
       String content = exportContent, format = exportFormat;
       exportContent = null;
@@ -858,6 +975,56 @@ public class MainActivity extends Activity {
       }
       event("error", "No se pudo adjuntar la imagen: " + e.getMessage());
     }
+  }
+
+  private void folderEvent() {
+    String uri = getSharedPreferences("folder", MODE_PRIVATE).getString("uri", "");
+    JSONObject o = new JSONObject();
+    try {
+      if (!uri.isEmpty()) {
+        boolean granted = false;
+        for (android.content.UriPermission p : getContentResolver().getPersistedUriPermissions())
+          if (p.getUri().toString().equals(uri) && p.isWritePermission()) granted = true;
+        if (granted)
+          o.put("name", new FolderAccess(getContentResolver(), Uri.parse(uri)).rootName());
+      }
+    } catch (Exception ignored) {
+    }
+    event("folder", o);
+  }
+
+  private JSONObject readAttachment(Uri uri, String session) {
+    JSONObject o = new JSONObject();
+    try {
+      String name = "archivo";
+      try (android.database.Cursor c =
+          getContentResolver().query(uri, new String[] {android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+        if (c != null && c.moveToFirst() && c.getString(0) != null) name = c.getString(0);
+      }
+      o.put("name", name).put("sessionId", session);
+      String lower = name.toLowerCase();
+      if (lower.endsWith(".pdf") || lower.endsWith(".doc") || lower.endsWith(".xlsx") || lower.endsWith(".pptx"))
+        return o.put("status", "error").put("error", name + ": formato no soportado aún (usa texto, código o .docx).");
+      try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
+        if (in == null) throw new IOException("No se pudo abrir el archivo.");
+        SafeText.Chunk chunk = SafeText.readLimited(in, SafeText.MAX_READ_BYTES);
+        String text = lower.endsWith(".docx") ? SafeText.docxText(chunk.data) : SafeText.decode(chunk.data);
+        if (text == null)
+          return o.put("status", "error").put("error", name + ": no es un archivo de texto.");
+        boolean cut = chunk.truncated;
+        if (text.length() > 16000) {
+          text = text.substring(0, 16000);
+          cut = true;
+        }
+        o.put("status", "ok").put("text", text).put("truncated", cut);
+      }
+    } catch (Exception e) {
+      try {
+        o.put("status", "error").put("error", "No se pudo leer el archivo: " + e.getMessage());
+      } catch (JSONException ignored) {
+      }
+    }
+    return o;
   }
 
   @Override

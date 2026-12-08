@@ -33,7 +33,7 @@ with sync_playwright() as p:
     assert page.locator('#chat').is_visible() and not page.locator('#library').is_visible()
     assert not page.locator('#chatHint').is_visible()
     assert 'puede cometer errores' not in page.locator('body').inner_text()
-    assert page.evaluate('prefs.accent') == '#e5a078'
+    assert page.evaluate('prefs.accent') == '#ff9a62'
     assert page.locator('#prompt').bounding_box()['y'] > 650
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
     page.evaluate('(s)=>receive("state",s)', state)
@@ -82,7 +82,7 @@ with sync_playwright() as p:
     page.reload()
     page.evaluate('(s)=>receive("state",s)', state)
     assert page.evaluate('prefs.name') == 'Johan'
-    assert page.evaluate('prefs.accent') == '#e5a078'
+    assert page.evaluate('prefs.accent') == '#ff9a62'
     assert page.locator('#contextTokens').input_value() == '2048'
     assert page.locator('#responseTokens').input_value() == '1024'
     assert page.locator('#chat').is_visible()
@@ -115,7 +115,7 @@ with sync_playwright() as p:
     page.locator('#historySearch').fill('primera')
     assert page.locator('.history-item').count()==1
     page.locator('.history-item').click()
-    assert page.locator('.bubble.assistant').inner_text().endswith('Primera respuesta guardada.\nCopiar\nGuardar como…')
+    assert page.locator('.bubble.assistant').inner_text().replace('\n\n','\n').endswith('Primera respuesta guardada.\nCopiar\nGuardar como…')
     assert page.evaluate('current.id')==first_id
     page.reload();page.evaluate('(s)=>receive("state",s)', state)
     assert page.evaluate('store.sessions.length')==2
@@ -381,6 +381,60 @@ with sync_playwright() as p:
     assert sent['format']=='raw' and sent['title']=='admin_store.py' and sent['content'].startswith('class A:') and 'pip install' not in sent['content'], sent
     assert files.get_by_text('Guardar index.html').count()==1
 
+    # Rich Markdown: no raw symbols, coloured code, tables, special tokens removed, never HTML injection.
+    md=browser.new_page(viewport={'width':390,'height':844})
+    md.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};')
+    md.goto('http://127.0.0.1:8765');md.evaluate('(s)=>receive("state",s)',state)
+    md.locator('#prompt').fill('hola');md.locator('#send').click()
+    deliver(md,'<|im_start|>assistant\n### Titulo\n\n> cita **fuerte**\n\n---\n\n- uno\n  - sub\n\n| A | B |\n|---|:-:|\n| 1 | 2 |\n\n```python\ndef f(x):\n    return "a"  # c\n```\n[doc](https://a.com) <img src=x onerror=window.pwn=1><|im_end|>')
+    box=md.locator('.bubble.assistant .message-text')
+    assert box.locator('h3').count()==1 and box.locator('blockquote').count()==1 and box.locator('hr').count()==1
+    assert box.locator('ul ul').count()==1 and box.locator('table th').count()==2
+    assert box.locator('.tk-k').count()>=2 and box.locator('.tk-s').count()==1 and box.locator('.tk-c').count()==1
+    txt=box.inner_text()
+    assert '###' not in txt and '<|' not in txt and '---' not in txt and '|---|' not in txt, txt
+    assert md.evaluate('window.pwn')is None and box.locator('img').count()==0
+    md.locator('.md-link').click()
+    assert md.evaluate('calls.at(-1)')==['openLink',dict(url='https://a.com')]
+
+    # Attachments of any text file: chip, content reaches the model, then clears.
+    att=browser.new_page(viewport={'width':390,'height':844})
+    att.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};')
+    att.goto('http://127.0.0.1:8765');att.evaluate('(s)=>receive("state",s)',state)
+    att.locator('#attach').click();att.get_by_text('Archivo',exact=True).click()
+    sid=att.evaluate('current.id')
+    assert att.evaluate('calls.at(-1)')==['attachFile',dict(sessionId=sid)]
+    att.evaluate('(s)=>receive("attachment",{status:"ok",name:"datos.csv",text:"a,b\\n1,2",sessionId:s})',sid)
+    assert 'datos.csv' in att.locator('#fileChips').inner_text()
+    att.locator('#send').click()
+    att.wait_for_function('calls.some(c=>c[0]==="chat")')
+    sent=att.evaluate('calls.find(c=>c[0]==="chat")[1].messages.at(-1).content')
+    assert 'datos.csv' in sent and 'a,b' in sent, sent
+    assert att.locator('#fileChips').is_hidden() and 'datos.csv' in att.locator('.bubble.user').inner_text()
+
+    # Folder tools: model block -> approval -> native fs call -> result fed back automatically.
+    ag=browser.new_page(viewport={'width':390,'height':844})
+    ag.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};')
+    ag.goto('http://127.0.0.1:8765');ag.evaluate('(s)=>receive("state",s)',state)
+    ag.evaluate('receive("folder",{name:"Proyectos"})')
+    assert 'Proyectos' in ag.locator('#fileChips').inner_text()
+    ag.locator('#prompt').fill('Crea hola.py');ag.locator('#send').click()
+    ag.wait_for_function('calls.some(c=>c[0]==="chat")')
+    assert 'auren-write' in ag.evaluate('calls.find(c=>c[0]==="chat")[1].messages[0].content') and 'Proyectos' in ag.evaluate('calls.find(c=>c[0]==="chat")[1].messages[0].content')
+    ag.evaluate('receive("metrics",{finishReason:"stop",context:2048,tps:1,stopped:false})')
+    deliver(ag,'Voy a crearlo.\n\n```auren-write src/hola.py\nprint("hola")\n```\n')
+    assert ag.locator('.md-tool').count()==1
+    ag.get_by_text('Auren quiere escribir un archivo').wait_for()
+    ag.get_by_role('button',name='Permitir',exact=True).click()
+    ag.wait_for_function('calls.some(c=>c[0]==="fs")')
+    fs=ag.evaluate('calls.find(c=>c[0]==="fs")[1]')
+    assert fs['op']=='write' and fs['path']=='src/hola.py' and fs['content']=='print("hola")', fs
+    ag.evaluate('(i)=>receive("fsresult",{id:i,ok:true,op:"write",path:"src/hola.py",result:"Creado src/hola.py (13 B)."})',fs['id'])
+    ag.wait_for_function('calls.filter(c=>c[0]==="chat").length==2')
+    back=ag.evaluate('calls.filter(c=>c[0]==="chat")[1][1].messages.at(-1).content')
+    assert 'Creado src/hola.py' in back, back
+    assert ag.evaluate('parseTools("```auren-read ../x\\n```").length')==1
+
     # GitHub onboarding is an actual app action, available before loading a model.
     git=browser.new_page(viewport={'width':390,'height':844})
     git.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};')
@@ -427,7 +481,7 @@ with sync_playwright() as p:
     vision.goto('http://127.0.0.1:8765')
     vision_state={**state,'active':'smol','activeContext':2048}
     vision.evaluate('(s)=>receive("state",s)',vision_state)
-    vision.locator('#attach').click()
+    vision.locator('#attach').click();vision.locator('.attach-item').first.click()
     session=vision.evaluate('current.id')
     assert vision.evaluate('calls.at(-1)')==['image',dict(sessionId=session)]
     # Cancellation leaves the composer usable; loading and decode errors cannot send a text-only turn.
