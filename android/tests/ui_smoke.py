@@ -499,7 +499,10 @@ with sync_playwright() as p:
     vision.evaluate('(s)=>receive("inference",s)',root)
     vision.wait_for_function('document.getElementById("attachmentPreview").naturalWidth>0')
     # Recreating WebView recovers the prepared photo from the independent service.
-    vision.reload();vision.evaluate('(s)=>receive("state",s)',{**vision_state,'inference':root})
+    vision.reload()
+    vision.evaluate('(s)=>receive("inference",s)',root)
+    assert not vision.evaluate('attachment'), 'The photo waits for its model catalog'
+    vision.evaluate('(s)=>receive("state",s)',vision_state)
     assert vision.evaluate('attachment.id')=='photo-red'
     vision.locator('#prompt').fill('¿Qué ves?');vision.locator('#send').click()
     payload=vision.evaluate('calls.at(-1)[1]')

@@ -1,4 +1,4 @@
-/* File attachments + shared-folder tools (agent loop). Loaded after app.js; shares its globals. */
+/* File attachments + shared-folder tools. app.js initializes the composer. */
 let attachedFiles = [];
 let folderName = "";
 let toolRounds = 0;
@@ -66,11 +66,6 @@ function openMenu() {
   $("attach").closest(".composebar").parentElement.append(menu);
   setTimeout(() => document.addEventListener("click", closeMenu, { once: true }), 0);
 }
-$("attach").onclick = (e) => {
-  e.stopPropagation();
-  openMenu();
-};
-
 /* ---------- file chips ---------- */
 function renderChips() {
   const box = $("fileChips");
@@ -222,5 +217,3 @@ function agentEvent(type, data) {
     }
   }
 }
-renderChips();
-command("folderStatus");

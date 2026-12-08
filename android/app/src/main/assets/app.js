@@ -119,7 +119,8 @@ let recoveringPending = !!current.pending,
 const handledNativeJobs = new Set();
 let nativeInstance = "",
   nativeRevision = -1,
-  latestInference = null;
+  latestInference = null,
+  initialInference = null;
 const downloads = new Map();
 $("contextTokens").value = String(prefs.context);
 $("responseTokens").value = String(prefs.response);
@@ -1020,11 +1021,9 @@ $("stop").onclick = () => {
   command("stop");
   toast("Deteniendo…");
 };
-$("attach").onclick = () => {
-  const m = state.models.find((m) => m.id === state.active);
-  if (!m?.vision)
-    return toast("Carga un modelo de visión para adjuntar imágenes.", true);
-  command("image", { sessionId: current.id });
+$("attach").onclick = (event) => {
+  event.stopPropagation();
+  openMenu();
 };
 $("removeImage").onclick = () => {
   setAttachment(null);
@@ -1630,7 +1629,9 @@ window.receive = (type, data) => {
       renderPicker();
       renderDefaultOptions();
       updateHeader();
-      if (data.inference) applyInference(data.inference);
+      const inference = data.inference || initialInference;
+      initialInference = null;
+      if (inference) applyInference(inference);
       if (typeof data.systemDark === "boolean") {
         nativeSystemDark = data.systemDark;
         if (prefs.mode === "system") applyTheme();
@@ -1644,7 +1645,9 @@ window.receive = (type, data) => {
       break;
     }
     case "inference":
-      applyInference(data);
+      // A recreated WebView can hear from the service before its model catalog arrives.
+      if (state.models.length) applyInference(data);
+      else initialInference = data;
       break;
     case "resources":
       state = { ...state, ...data };
@@ -2227,3 +2230,5 @@ renderModels();
 renderPicker();
 page("chat");
 saveConversations();
+renderChips();
+command("folderStatus");
