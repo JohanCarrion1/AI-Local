@@ -596,6 +596,16 @@ public class InferenceService extends Service {
             && !modelRepo.contains("-vl")
             && !modelRepo.contains("coder")
             && !modelRepo.contains("thinking");
+    switch (request.optString("creativity", "balanced")) {
+      case "precise":
+        Engine.setSampling(0.2f, 0.9f, 30, 0.05f, 1.1f);
+        break;
+      case "creative":
+        Engine.setSampling(1.0f, 0.95f, 60, 0.03f, 1.0f);
+        break;
+      default:
+        Engine.setSampling(0.7f, 0.9f, 40, 0.0f, 1.05f);
+    }
     Engine.setGenerationPrefix(
         hybridQwen3 && !request.optBoolean("thinking", false) ? "<think>\n\n</think>\n\n" : "");
     if (!imageId.isEmpty()) {

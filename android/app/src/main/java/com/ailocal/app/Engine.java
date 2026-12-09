@@ -79,5 +79,7 @@ final class Engine {
   /** Text appended after the chat template, e.g. a closed think block to skip reasoning. */
   static native void setGenerationPrefix(String prefix);
 
+  static native void setSampling(float temp, float topP, int topK, float minP, float repeat);
+
   static native void unload();
 }

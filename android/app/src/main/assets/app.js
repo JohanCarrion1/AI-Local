@@ -23,6 +23,7 @@ const defaultPrefs = {
   showStats: false,
   imageTokens: 256,
   responseStyle: "direct",
+  creativity: "balanced",
   autoWrite: false,
 };
 let prefs = { ...defaultPrefs, ...readJSON("preferences.v1", {}) };
@@ -997,6 +998,7 @@ function startChat() {
     expectsImage: !!latestPhoto,
     responseStyle: prefs.responseStyle === "detailed" ? "detailed" : "direct",
     thinking: !!prefs.thinking,
+    creativity: ["precise", "creative"].includes(prefs.creativity) ? prefs.creativity : "balanced",
     maxTokens: Number($("responseTokens").value) || 2048,
     messages: [
       {
@@ -2086,6 +2088,7 @@ function openSettings() {
   $("autoWrite").checked = !!prefs.autoWrite;
   $("showStats").checked = !!prefs.showStats;
   $("instructions").value = prefs.instructions;
+  $("creativity").value = prefs.creativity || "balanced";
   $("responseStyle").value =
     prefs.responseStyle === "detailed" ? "detailed" : "direct";
   $("imageTokens").value = String(prefs.imageTokens === 512 ? 512 : 256);
@@ -2142,6 +2145,10 @@ $("autoWrite").onchange = () => {
 };
 $("responseTokens").onchange = () => {
   prefs.response = Number($("responseTokens").value);
+  savePrefs();
+};
+$("creativity").onchange = () => {
+  prefs.creativity = $("creativity").value;
   savePrefs();
 };
 $("responseStyle").onchange = () => {

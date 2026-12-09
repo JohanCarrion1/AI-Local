@@ -24,6 +24,7 @@ static llama_context * ctx = nullptr;
 static mtmd_context * vision = nullptr;
 static std::atomic<bool> cancelled{false};
 static std::string generation_prefix;
+static float sample_temp=0.7f, sample_top_p=0.9f, sample_min_p=0.0f, sample_repeat=1.05f; static int sample_top_k=40;
 static int generated_tokens = 0;
 static std::string finish_reason = "";
 static int context_shifts = 0, trimmed_tokens = 0;
@@ -92,6 +93,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ailocal_app_Engine_configureBackends(
     if(!ggml_backend_reg_by_name("CPU")) fail(e,"Falta el backend CPU en el APK. Reinstala la actualización completa.");
 }
 extern "C" JNIEXPORT void JNICALL Java_com_ailocal_app_Engine_stop(JNIEnv *,jclass) { cancelled=true; }
+extern "C" JNIEXPORT void JNICALL Java_com_ailocal_app_Engine_setSampling(JNIEnv *,jclass,jfloat temp,jfloat topP,jint topK,jfloat minP,jfloat repeat) { sample_temp=temp; sample_top_p=topP; sample_top_k=topK; sample_min_p=minP; sample_repeat=repeat; }
 extern "C" JNIEXPORT void JNICALL Java_com_ailocal_app_Engine_setGenerationPrefix(JNIEnv * e,jclass,jstring prefix) { generation_prefix=prefix?str(e,prefix):std::string(); }
 extern "C" JNIEXPORT void JNICALL Java_com_ailocal_app_Engine_unload(JNIEnv *,jclass) {
     if(vision) mtmd_free(vision); if(ctx) llama_free(ctx);
@@ -312,7 +314,15 @@ extern "C" JNIEXPORT void JNICALL Java_com_ailocal_app_Engine_generateImage(JNIE
     // rather than randomly choosing another color or word at temperature 0.7.
     if(rgb) llama_sampler_chain_add(sampler,llama_sampler_init_greedy());
     else {
-        llama_sampler_chain_add(sampler,llama_sampler_init_top_k(40)); llama_sampler_chain_add(sampler,llama_sampler_init_top_p(0.9f,1)); llama_sampler_chain_add(sampler,llama_sampler_init_temp(0.7f)); llama_sampler_chain_add(sampler,llama_sampler_init_dist(LLAMA_DEFAULT_SEED));
+        if(sample_repeat>1.001f) llama_sampler_chain_add(sampler,llama_sampler_init_penalties(256,sample_repeat,0.0f,0.0f));
+        if(sample_temp<=0.01f) llama_sampler_chain_add(sampler,llama_sampler_init_greedy());
+        else {
+            llama_sampler_chain_add(sampler,llama_sampler_init_top_k(sample_top_k));
+            llama_sampler_chain_add(sampler,llama_sampler_init_top_p(sample_top_p,1));
+            if(sample_min_p>0.0f) llama_sampler_chain_add(sampler,llama_sampler_init_min_p(sample_min_p,1));
+            llama_sampler_chain_add(sampler,llama_sampler_init_temp(sample_temp));
+            llama_sampler_chain_add(sampler,llama_sampler_init_dist(LLAMA_DEFAULT_SEED));
+        }
     }
     auto cls=e->GetObjectClass(sink); auto method=e->GetMethodID(cls,"onToken","([B)V");
     bool emitted=false;
