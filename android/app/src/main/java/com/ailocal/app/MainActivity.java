@@ -29,6 +29,8 @@ public class MainActivity extends Activity {
   private volatile String active = "", token = "";
   private volatile int activeContext = 0;
   private String pickerSessionId = "";
+  private String pickerPurpose = "";
+  private int pickerLimit = 16000;
   private String exportContent = null, exportFormat = "";
   private volatile boolean busy = false;
   private volatile InferenceService inferenceService;
@@ -551,9 +553,14 @@ public class MainActivity extends Activity {
         runOnUiThread(
             () -> {
               try {
-                pickerSessionId = new JSONObject(payload).optString("sessionId");
+                JSONObject p = new JSONObject(payload);
+                pickerSessionId = p.optString("sessionId");
+                pickerPurpose = p.optString("purpose");
+                pickerLimit = Math.max(1000, Math.min(4000000, p.optInt("limit", 16000)));
               } catch (JSONException e) {
                 pickerSessionId = "";
+                pickerPurpose = "";
+                pickerLimit = 16000;
               }
               Intent intent =
                   new Intent(Intent.ACTION_OPEN_DOCUMENT)
@@ -901,10 +908,11 @@ public class MainActivity extends Activity {
         for (int i = 0; i < Math.min(5, data.getClipData().getItemCount()); i++)
           uris.add(data.getClipData().getItemAt(i).getUri());
       else if (data.getData() != null) uris.add(data.getData());
-      String session = pickerSessionId;
+      String session = pickerSessionId, purpose = pickerPurpose;
+      int limit = pickerLimit;
       io.execute(
           () -> {
-            for (Uri u : uris) event("attachment", readAttachment(u, session));
+            for (Uri u : uris) event("attachment", readAttachment(u, session, purpose, limit));
           });
       return;
     }
@@ -993,7 +1001,7 @@ public class MainActivity extends Activity {
     event("folder", o);
   }
 
-  private JSONObject readAttachment(Uri uri, String session) {
+  private JSONObject readAttachment(Uri uri, String session, String purpose, int limit) {
     JSONObject o = new JSONObject();
     try {
       String name = "archivo";
@@ -1001,19 +1009,19 @@ public class MainActivity extends Activity {
           getContentResolver().query(uri, new String[] {android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
         if (c != null && c.moveToFirst() && c.getString(0) != null) name = c.getString(0);
       }
-      o.put("name", name).put("sessionId", session);
+      o.put("name", name).put("sessionId", session).put("purpose", purpose);
       String lower = name.toLowerCase();
       if (lower.endsWith(".pdf") || lower.endsWith(".doc") || lower.endsWith(".xlsx") || lower.endsWith(".pptx"))
         return o.put("status", "error").put("error", name + ": formato no soportado aún (usa texto, código o .docx).");
       try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
         if (in == null) throw new IOException("No se pudo abrir el archivo.");
-        SafeText.Chunk chunk = SafeText.readLimited(in, SafeText.MAX_READ_BYTES);
+        SafeText.Chunk chunk = SafeText.readLimited(in, purpose.equals("import") ? 8 * 1024 * 1024 : SafeText.MAX_READ_BYTES);
         String text = lower.endsWith(".docx") ? SafeText.docxText(chunk.data) : SafeText.decode(chunk.data);
         if (text == null)
           return o.put("status", "error").put("error", name + ": no es un archivo de texto.");
         boolean cut = chunk.truncated;
-        if (text.length() > 16000) {
-          text = text.substring(0, 16000);
+        if (text.length() > limit) {
+          text = text.substring(0, limit);
           cut = true;
         }
         o.put("status", "ok").put("text", text).put("truncated", cut);

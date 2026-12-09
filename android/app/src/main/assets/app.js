@@ -681,6 +681,7 @@ function renderChat(streamOnly = false) {
         m.content = parts.answer;
       }
       const b = el("div", "bubble " + m.role);
+      b.messageRef = m;
       b.append(el("small", "", m.role === "user" ? "Tú" : "Auren"));
       if (m.role === "assistant" && m.thinking)
         b.append(thinkingBlock(m.thinking));
@@ -998,7 +999,8 @@ function startChat() {
     expectsImage: !!latestPhoto,
     responseStyle: prefs.responseStyle === "detailed" ? "detailed" : "direct",
     thinking: !!prefs.thinking,
-    creativity: ["precise", "creative"].includes(prefs.creativity) ? prefs.creativity : "balanced",
+    creativity: ["precise", "creative", "custom"].includes(prefs.creativity) ? prefs.creativity : "balanced",
+    sampling: prefs.creativity === "custom" ? samplingPrefs() : undefined,
     maxTokens: Number($("responseTokens").value) || 2048,
     messages: [
       {
@@ -1698,6 +1700,12 @@ window.receive = (type, data) => {
       break;
     }
     case "metrics":
+      lastStats = {
+        tps: data.tps,
+        tokens: data.generatedTokens,
+        promptTokens: data.promptTokens,
+        firstTokenMs: data.firstTokenMs,
+      };
       finishReason = data.finishReason || "";
       operationStopped = !!data.stopped;
       if (prefs.showStats) {
@@ -1754,19 +1762,23 @@ window.receive = (type, data) => {
             before.content = mergeContinuation(before.content, parts.answer);
             before.finishReason = finishReason;
           } else {
-            messages.push({
+            const nm = {
               role: "assistant",
               content: Md.clean(parts.answer),
               thinking: parts.thinking || undefined,
               finishReason,
+              stats: lastStats || undefined,
               workspace: current.requestWorkspace,
-            });
+            };
+            adoptVersions(nm);
+            messages.push(nm);
           }
           autoContinue =
             finishReason === "length" &&
             !operationStopped &&
             continuationRounds < 3;
         } else if (!chatFailure) {
+          restoreCarry();
           chatFailure = {
             action: "chat",
             message: operationStopped
