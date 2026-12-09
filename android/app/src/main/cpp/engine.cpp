@@ -314,7 +314,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ailocal_app_Engine_generateImage(JNIE
     // rather than randomly choosing another color or word at temperature 0.7.
     if(rgb) llama_sampler_chain_add(sampler,llama_sampler_init_greedy());
     else {
-        if(sample_repeat>1.001f) llama_sampler_chain_add(sampler,llama_sampler_init_penalties(256,sample_repeat,0.0f,0.0f));
+        if(sample_repeat>1.001f) llama_sampler_chain_add(sampler,llama_sampler_init_penalties(llama_vocab_n_tokens(vocab),256,sample_repeat,0.0f,0.0f));
         if(sample_temp<=0.01f) llama_sampler_chain_add(sampler,llama_sampler_init_greedy());
         else {
             llama_sampler_chain_add(sampler,llama_sampler_init_top_k(sample_top_k));
