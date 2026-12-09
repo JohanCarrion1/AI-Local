@@ -1,4 +1,4 @@
-# Auren · Android 2.9.2
+# Auren · Android 2.10.0
 
 Auren es el nuevo nombre de AI Local. Mantiene `com.ailocal.app`, la firma de actualización, los modelos descargados, el historial y los ajustes. Su icono conserva el diseño elegido: tres formas curvas en coral, naranja y dorado, centradas sobre fondo espresso. Incluye recursos adaptativos y una variante monocroma para iconos temáticos y notificaciones.
 
@@ -6,9 +6,9 @@ Asistente Android con inferencia **dentro de la aplicación**, sin Termux, Pytho
 
 ## Instalar
 
-**[Descargar Auren-2.9.2.apk directamente](https://github.com/JohanCarrion1/AI-Local/releases/download/v2.9.2/Auren-2.9.2.apk)**
+**[Descargar Auren-2.10.0.apk directamente](https://github.com/JohanCarrion1/AI-Local/releases/download/v2.10.0/Auren-2.10.0.apk)**
 
-Abre ese archivo `.apk` en un teléfono **Android 8+ de 64 bits (ARM64)** e instálalo sobre la versión anterior. No hace falta descomprimirlo. Android debe identificarlo como **Auren 2.9.2**.
+Abre ese archivo `.apk` en un teléfono **Android 8+ de 64 bits (ARM64)** e instálalo sobre la versión anterior. No hace falta descomprimirlo. Android debe identificarlo como **Auren 2.10.0**.
 
 El antiguo `ai-local-hub-package.zip` era el proyecto Python de escritorio y no se instala en Android; ya no forma parte del repositorio.
 
@@ -180,3 +180,10 @@ En Ajustes hay un interruptor. Apagado (por defecto), los Qwen3 híbridos recibe
 ## Archivos de código desde cualquier modelo
 
 Cada bloque de código de una respuesta tiene su botón "Guardar nombre.ext" (por ejemplo `Guardar admin_store.py` o `Guardar index.html`). El nombre sale del archivo que el modelo menciona entre comillas invertidas o, si no lo menciona, del lenguaje del bloque; el texto se guarda tal cual, con la extensión correcta. Auren le indica a todos los modelos que entreguen los archivos así. "Guardar como…" sigue disponible para exportar la respuesta completa como .pdf, .docx, .md, .html o .txt.
+
+## Chat estilo conversación, adjuntos y carpeta (2.10)
+
+- **Markdown completo:** títulos, listas, citas, tablas, enlaces, `código en línea` y separadores se dibujan en lugar de verse como símbolos (`###`, `>`, `---`). Los tokens de control de las plantillas (`<|im_end|>`, `</s>`…) se eliminan al inicio y al final. Todo se construye con nodos DOM, nunca con `innerHTML`.
+- **Código con colores** (Python, JS/TS, Java/Kotlin/C/C++/Go/Rust…, Bash, SQL, CSS, JSON, HTML) con cabecera de lenguaje y botón *Copiar*. Paleta más viva en modo oscuro y claro.
+- **Adjuntar archivos:** el botón **+** ofrece *Imagen*, *Archivo* y *Carpeta de trabajo*. Los archivos de texto/código/CSV/JSON y `.docx` se leen en el teléfono y viajan al modelo (máx. ~24 000 caracteres por mensaje). PDF/xlsx/pptx aún no.
+- **Carpeta de trabajo (tipo Claude Code):** eliges una carpeta con el selector del sistema (permiso persistente, sin permisos extra de almacenamiento). El modelo puede pedir `auren-list`, `auren-read`, `auren-write` y `auren-mkdir`. Escribir o crear carpetas pide tu aprobación (o actívalo sin preguntar en Ajustes); no existe acción de borrar; las rutas son relativas y se rechaza `..`. El resultado vuelve al modelo y sigue trabajando (hasta 8 rondas por mensaje).

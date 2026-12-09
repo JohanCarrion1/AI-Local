@@ -52,7 +52,7 @@ public class VisionPhotoTest {
       if ("true".equals(evaluate(js))) return;
       Thread.sleep(200);
     }
-    fail(js + "\n" + evaluate("document.body.innerText"));
+    fail(js + "\n" + evaluate("document.body.innerText") + "\nERRORS=" + evaluate("JSON.stringify({e:window.__errors,n:messages.length,r:running,s:document.getElementById('send').disabled})"));
   }
 
   private Uri photo(int color) throws Exception {
@@ -79,6 +79,7 @@ public class VisionPhotoTest {
                 Activity.RESULT_OK,
                 new Intent().setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)));
     evaluate("document.getElementById('attach').click()");
+    evaluate("document.querySelector('.attach-item').click()");
     await("!!attachment && attachment.status==='ready' && !imagePreparing", 30);
     await("document.getElementById('attachmentPreview').naturalWidth>0", 10);
   }

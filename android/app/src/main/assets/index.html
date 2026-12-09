@@ -59,6 +59,7 @@
                 ×
               </button>
             </div>
+            <div id="fileChips" class="file-chips hidden"></div>
             <div id="attachment" class="attachment hidden">
               <img
                 id="attachmentPreview"
@@ -74,7 +75,7 @@
                 <button
                   id="attach"
                   class="icon-button"
-                  aria-label="Adjuntar imagen"
+                  aria-label="Adjuntar"
                 >
                   <svg viewBox="0 0 24 24">
                     <path d="M12 5v14M5 12h14" />
@@ -310,7 +311,7 @@
           aria-label="Color de acento"
         >
           <button
-            data-accent="#e5a078"
+            data-accent="#ff9a62"
             class="swatch orange"
             aria-label="Naranja"
             title="Naranja"
@@ -381,7 +382,7 @@
             <input
               id="customAccent"
               type="text"
-              value="#e5a078"
+              value="#ff9a62"
               maxlength="7"
               spellcheck="false"
               autocapitalize="off"
@@ -414,6 +415,12 @@
               híbridos.</small
             ></span
           ><input id="thinking" type="checkbox" /></label
+        ><label class="switch-row" for="autoWrite"
+          ><span
+            >Escribir en la carpeta sin preguntar<small
+              >Si está apagado, apruebas cada archivo que Auren cree o cambie.</small
+            ></span
+          ><input id="autoWrite" type="checkbox" /></label
         ><label for="responseTokens">Máximo de tokens por respuesta</label
         ><select id="responseTokens">
           <option value="256">256</option>
@@ -534,7 +541,7 @@
       </section>
       <small id="settingsStatus" role="status"
         >Los ajustes se guardan en este teléfono.</small
-      ><small class="version">Auren · 2.9.2</small>
+      ><small class="version">Auren · 2.10.0</small>
     </dialog>
     <dialog
       id="modelPicker"
@@ -565,6 +572,8 @@
         ><button id="confirmYes" class="primary">Continuar</button>
       </div>
     </dialog>
+    <script src="markdown.js"></script>
+    <script src="agent.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

@@ -12,7 +12,7 @@ function readJSON(key, fallback) {
 }
 const defaultPrefs = {
   name: "",
-  accent: "#e5a078",
+  accent: "#ff9a62",
   mode: "dark",
   defaultModel: "",
   autoLoad: false,
@@ -23,6 +23,7 @@ const defaultPrefs = {
   showStats: false,
   imageTokens: 256,
   responseStyle: "direct",
+  autoWrite: false,
 };
 let prefs = { ...defaultPrefs, ...readJSON("preferences.v1", {}) };
 if (!/^#[0-9a-f]{6}$/i.test(prefs.accent)) prefs.accent = defaultPrefs.accent;
@@ -118,7 +119,8 @@ let recoveringPending = !!current.pending,
 const handledNativeJobs = new Set();
 let nativeInstance = "",
   nativeRevision = -1,
-  latestInference = null;
+  latestInference = null,
+  initialInference = null;
 const downloads = new Map();
 $("contextTokens").value = String(prefs.context);
 $("responseTokens").value = String(prefs.response);
@@ -566,34 +568,21 @@ function thinkingBlock(text) {
   return box;
 }
 function messageContent(text) {
-  const root = el("div", "message-text formatted");
-  // Split fenced code without assigning model output to innerHTML.
-  const fence = /```[^\n]*\n([\s\S]*?)(?:```|$)/g;
-  let last = 0,
-    match;
-  const prose = (value) => {
-    const p = el("div", "message-paragraph");
-    value
-      .split(/(\*\*[^*]+\*\*)/g)
-      .forEach((part) =>
-        p.append(
-          part.startsWith("**") && part.endsWith("**")
-            ? el("strong", "", part.slice(2, -2))
-            : document.createTextNode(part),
-        ),
-      );
-    root.append(p);
-  };
-  while ((match = fence.exec(text))) {
-    if (match.index > last) prose(text.slice(last, match.index));
-    const pre = el("pre", "message-code");
-    pre.append(el("code", "", match[1].replace(/\n$/, "")));
-    root.append(pre);
-    last = fence.lastIndex;
-  }
-  if (last < text.length) prose(text.slice(last));
+  const root = Md.render(text);
+  Md.wire(root, mdHandlers);
   return root;
 }
+const mdHandlers = {
+  copy: async (code) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      toast("Código copiado.");
+    } catch (_) {
+      toast("No se pudo copiar el código.", true);
+    }
+  },
+  link: (url) => command("openLink", { url }),
+};
 let continuationRounds = 0,
   autoContinue = false;
 function continueAnswer(auto = false) {
@@ -626,12 +615,26 @@ function mergeContinuation(prev, next) {
     return prev.slice(0, cut + 1) + partial.match(/^\s*/)[0] + add.trimStart();
   return prev + add;
 }
+function streamingView() {
+  const body = streamText();
+  const view = Md.render(body);
+  view.classList.add("streaming");
+  view.dataset.raw = body;
+  Md.wire(view, mdHandlers);
+  return view;
+}
 function renderChat(streamOnly = false) {
   const stream = $("messages").querySelector(".streaming");
   if (streamOnly && stream && running && operationKind === "chat") {
     const root = $("messages");
     const follow = root.scrollHeight - root.scrollTop - root.clientHeight < 100;
-    stream.textContent = streamText();
+    const body = streamText();
+    if (body !== stream.dataset.raw) {
+      stream.dataset.raw = body;
+      const view = Md.render(body);
+      Md.wire(view, mdHandlers);
+      stream.replaceChildren(...view.childNodes);
+    }
     if (follow) root.scrollTop = root.scrollHeight;
     return;
   }
@@ -685,6 +688,11 @@ function renderChat(streamOnly = false) {
           ? messageContent(m.content)
           : el("div", "message-text", m.content),
       );
+      if (m.files?.length) {
+        const row = el("div", "file-chips");
+        for (const f of m.files) row.append(el("span", "chip", f.name));
+        b.append(row);
+      }
       if (m.image) {
         const photo = el("div", "message-photo");
         const preview = el("img", "");
@@ -823,7 +831,7 @@ function renderChat(streamOnly = false) {
       const b = el("div", "bubble assistant");
       b.append(
         el("small", "", "Auren"),
-        el("div", "message-text streaming", streamText()),
+        streamingView(),
       );
       root.append(b);
     }
@@ -913,7 +921,7 @@ function autoSize() {
 $("prompt").oninput = autoSize;
 $("send").onclick = () => {
   const text = $("prompt").value.trim();
-  if ((!text && !attachment) || running || imagePreparing || imageFailed)
+  if ((!text && !attachment && !attachedFiles.length) || running || imagePreparing || imageFailed)
     return;
   const secrets = text.match(githubTokenPattern);
   if (secrets) {
@@ -943,12 +951,16 @@ $("send").onclick = () => {
   if (attachment && !m?.vision)
     return toast("Elige un modelo de visión para interpretar imágenes.", true);
   continuationRounds = 0;
+  toolRounds = 0;
   autoContinue = false;
   conversationModel = state.active;
   messages.push({
     role: "user",
-    content: text || "Describe lo que ves en esta imagen.",
+    content:
+      text ||
+      (attachment ? "Describe lo que ves en esta imagen." : "Revisa el archivo adjunto."),
     image: attachment || undefined,
+    files: takeFiles(),
   });
   persist();
   $("prompt").value = "";
@@ -989,13 +1001,13 @@ function startChat() {
     messages: [
       {
         role: "system",
-        content: prefs.instructions || defaultPrefs.instructions,
+        content: (prefs.instructions || defaultPrefs.instructions) + folderPrompt(),
       },
       ...messages
         .filter((m) => !m.githubRequest)
         .map((m) => ({
           role: m.role,
-          content: redactGitHubSecrets(m.content),
+          content: requestContent(m),
           imageId: m.image?.id,
         })),
     ],
@@ -1009,11 +1021,9 @@ $("stop").onclick = () => {
   command("stop");
   toast("Deteniendo…");
 };
-$("attach").onclick = () => {
-  const m = state.models.find((m) => m.id === state.active);
-  if (!m?.vision)
-    return toast("Carga un modelo de visión para adjuntar imágenes.", true);
-  command("image", { sessionId: current.id });
+$("attach").onclick = (event) => {
+  event.stopPropagation();
+  openMenu();
 };
 $("removeImage").onclick = () => {
   setAttachment(null);
@@ -1543,7 +1553,7 @@ function applyInference(data) {
           if (job.answer?.trim())
             target.messages.push({
               role: "assistant",
-              content: job.answer,
+              content: Md.clean(job.answer),
               finishReason: job.metrics?.finishReason,
               workspace: target.requestWorkspace,
               incomplete: job.status !== "success",
@@ -1619,7 +1629,9 @@ window.receive = (type, data) => {
       renderPicker();
       renderDefaultOptions();
       updateHeader();
-      if (data.inference) applyInference(data.inference);
+      const inference = data.inference || initialInference;
+      initialInference = null;
+      if (inference) applyInference(inference);
       if (typeof data.systemDark === "boolean") {
         nativeSystemDark = data.systemDark;
         if (prefs.mode === "system") applyTheme();
@@ -1633,7 +1645,9 @@ window.receive = (type, data) => {
       break;
     }
     case "inference":
-      applyInference(data);
+      // A recreated WebView can hear from the service before its model catalog arrives.
+      if (state.models.length) applyInference(data);
+      else initialInference = data;
       break;
     case "resources":
       state = { ...state, ...data };
@@ -1740,7 +1754,7 @@ window.receive = (type, data) => {
           } else {
             messages.push({
               role: "assistant",
-              content: parts.answer,
+              content: Md.clean(parts.answer),
               thinking: parts.thinking || undefined,
               finishReason,
               workspace: current.requestWorkspace,
@@ -1780,12 +1794,17 @@ window.receive = (type, data) => {
       if (autoContinue) {
         autoContinue = false;
         setTimeout(() => continueAnswer(true), 0);
-      }
+      } else if (data !== false) agentAfterAnswer();
       break;
     case "idle":
       if (running && !["delete", "unload"].includes(operationKind)) break;
       loadingModelId = "";
       setBusy(false);
+      break;
+    case "attachment":
+    case "folder":
+    case "fsresult":
+      agentEvent(type, data);
       break;
     case "image":
       setAttachment(data && typeof data === "object" ? data : null);
@@ -2064,6 +2083,7 @@ function openSettings() {
   $("themeMode").value = prefs.mode;
   $("autoLoad").checked = !!prefs.autoLoad;
   $("thinking").checked = !!prefs.thinking;
+  $("autoWrite").checked = !!prefs.autoWrite;
   $("showStats").checked = !!prefs.showStats;
   $("instructions").value = prefs.instructions;
   $("responseStyle").value =
@@ -2114,6 +2134,10 @@ $("autoLoad").onchange = () => {
 };
 $("thinking").onchange = () => {
   prefs.thinking = $("thinking").checked;
+  savePrefs();
+};
+$("autoWrite").onchange = () => {
+  prefs.autoWrite = $("autoWrite").checked;
   savePrefs();
 };
 $("responseTokens").onchange = () => {
@@ -2206,3 +2230,5 @@ renderModels();
 renderPicker();
 page("chat");
 saveConversations();
+renderChips();
+command("folderStatus");
