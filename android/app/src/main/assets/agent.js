@@ -193,6 +193,9 @@ function agentAfterAnswer() {
 
 function agentEvent(type, data) {
   if (type === "attachment") {
+    if (data.purpose === "import") {
+      return data.status === "ok" ? importChats(data.text) : toast(data.error || "No se pudo leer el archivo.", true);
+    }
     if (data.sessionId && data.sessionId !== current.id) return;
     if (data.status !== "ok") return toast(data.error || "No se pudo leer el archivo.", true);
     let used = attachedFiles.reduce((n, f) => n + f.text.length, 0);

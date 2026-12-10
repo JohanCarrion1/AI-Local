@@ -1,4 +1,4 @@
-# Auren · Android 2.10.0
+# Auren · Android 2.11.0
 
 Auren es el nuevo nombre de AI Local. Mantiene `com.ailocal.app`, la firma de actualización, los modelos descargados, el historial y los ajustes. Su icono conserva el diseño elegido: tres formas curvas en coral, naranja y dorado, centradas sobre fondo espresso. Incluye recursos adaptativos y una variante monocroma para iconos temáticos y notificaciones.
 
@@ -6,9 +6,9 @@ Asistente Android con inferencia **dentro de la aplicación**, sin Termux, Pytho
 
 ## Instalar
 
-**[Descargar Auren-2.10.0.apk directamente](https://github.com/JohanCarrion1/AI-Local/releases/download/v2.10.0/Auren-2.10.0.apk)**
+**[Descargar Auren-2.11.0.apk directamente](https://github.com/JohanCarrion1/AI-Local/releases/download/v2.11.0/Auren-2.11.0.apk)**
 
-Abre ese archivo `.apk` en un teléfono **Android 8+ de 64 bits (ARM64)** e instálalo sobre la versión anterior. No hace falta descomprimirlo. Android debe identificarlo como **Auren 2.10.0**.
+Abre ese archivo `.apk` en un teléfono **Android 8+ de 64 bits (ARM64)** e instálalo sobre la versión anterior. No hace falta descomprimirlo. Android debe identificarlo como **Auren 2.11.0**.
 
 El antiguo `ai-local-hub-package.zip` era el proyecto Python de escritorio y no se instala en Android; ya no forma parte del repositorio.
 
@@ -187,3 +187,14 @@ Cada bloque de código de una respuesta tiene su botón "Guardar nombre.ext" (po
 - **Código con colores** (Python, JS/TS, Java/Kotlin/C/C++/Go/Rust…, Bash, SQL, CSS, JSON, HTML) con cabecera de lenguaje y botón *Copiar*. Paleta más viva en modo oscuro y claro.
 - **Adjuntar archivos:** el botón **+** ofrece *Imagen*, *Archivo* y *Carpeta de trabajo*. Los archivos de texto/código/CSV/JSON y `.docx` se leen en el teléfono y viajan al modelo (máx. ~24 000 caracteres por mensaje). PDF/xlsx/pptx aún no.
 - **Carpeta de trabajo (tipo Claude Code):** eliges una carpeta con el selector del sistema (permiso persistente, sin permisos extra de almacenamiento). El modelo puede pedir `auren-list`, `auren-read`, `auren-write` y `auren-mkdir`. Escribir o crear carpetas pide tu aprobación (o actívalo sin preguntar en Ajustes); no existe acción de borrar; las rutas son relativas y se rechaza `..`. El resultado vuelve al modelo y sigue trabajando (hasta 8 rondas por mensaje).
+
+## Muestreo de llama.cpp (2.11.0)
+
+Ajustes → **Creatividad** controla temperatura, top-k, top-p, min-p y penalización de repetición del motor: *Precisa* (0.2, para código y datos), *Equilibrada* (0.7, por defecto) y *Creativa* (1.0). La penalización de repetición evita bucles en modelos pequeños. La lectura de imágenes sigue usando decodificación greedy.
+
+## Interfaz al estilo de llama.cpp (2.11)
+
+- **Editar** un mensaje tuyo y **Regenerar** cualquier respuesta. Nada se pierde: cada edición o regeneración crea una versión y puedes moverte entre ellas con `‹ 1 / 2 ›`.
+- **Estadísticas por respuesta** (tokens/s, tokens generados, primer texto).
+- **Creatividad → Personalizada:** temperatura, top-k, top-p, min-p y penalización de repetición, igual que en llama.cpp.
+- **Exportar / importar chats** en JSON desde Ajustes (el archivo incluye todas las versiones).

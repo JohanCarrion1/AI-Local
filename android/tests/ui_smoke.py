@@ -115,7 +115,7 @@ with sync_playwright() as p:
     page.locator('#historySearch').fill('primera')
     assert page.locator('.history-item').count()==1
     page.locator('.history-item').click()
-    assert page.locator('.bubble.assistant').inner_text().replace('\n\n','\n').endswith('Primera respuesta guardada.\nCopiar\nGuardar como…')
+    t118=page.locator('.bubble.assistant').inner_text().replace('\n\n','\n');assert 'Primera respuesta guardada.\nCopiar\nGuardar como…' in t118 and t118.rstrip().endswith('Regenerar'),t118
     assert page.evaluate('current.id')==first_id
     page.reload();page.evaluate('(s)=>receive("state",s)', state)
     assert page.evaluate('store.sessions.length')==2
@@ -434,6 +434,36 @@ with sync_playwright() as p:
     back=ag.evaluate('calls.filter(c=>c[0]==="chat")[1][1].messages.at(-1).content')
     assert 'Creado src/hola.py' in back, back
     assert ag.evaluate('parseTools("```auren-read ../x\\n```").length')==1
+
+    # Edit / regenerate keep both versions and navigation switches between them.
+    br=browser.new_page(viewport={'width':390,'height':844})
+    br.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};')
+    br.goto('http://127.0.0.1:8765');br.evaluate('(s)=>receive("state",s)',state)
+    br.locator('#prompt').fill('Pregunta uno');br.locator('#send').click()
+    br.evaluate('receive("metrics",{finishReason:"stop",context:2048,tps:9.5,generatedTokens:12,stopped:false})')
+    deliver(br,'Respuesta A')
+    assert '9.5 tokens/s' in br.locator('.stats-line').inner_text()
+    br.get_by_role('button',name='Regenerar').click()
+    n=br.evaluate('calls.filter(c=>c[0]==="chat").length');assert n==2,n
+    assert br.evaluate('messages.length')==1
+    deliver(br,'Respuesta B')
+    assert '2 / 2' in br.locator('.version-nav').inner_text() and 'Respuesta B' in br.locator('.bubble.assistant').inner_text()
+    br.get_by_role('button',name='Versión anterior').click()
+    assert 'Respuesta A' in br.locator('.bubble.assistant').inner_text()
+    br.get_by_role('button',name='Editar').click()
+    br.locator('.edit-box').fill('Pregunta dos')
+    br.get_by_role('button',name='Guardar y regenerar').click()
+    assert br.evaluate('calls.filter(c=>c[0]==="chat").length')==3
+    assert br.evaluate('calls.filter(c=>c[0]==="chat")[2][1].messages.at(-1).content')=='Pregunta dos'
+    deliver(br,'Respuesta C')
+    assert '2 / 2' in br.locator('.bubble.user .version-nav').inner_text()
+    br.locator('.bubble.user').get_by_role('button',name='Versión anterior').click()
+    assert 'Pregunta uno' in br.locator('.bubble.user').inner_text() and br.locator('.bubble.assistant').count()==1
+    assert br.evaluate('JSON.stringify(samplingPrefs())')
+
+    # Import chats from a backup file.
+    br.evaluate('receive("attachment",{status:"ok",purpose:"import",name:"x.json",text:JSON.stringify({sessions:[{id:"imp-1",title:"Importado",messages:[{role:"user",content:"hola"},{role:"assistant",content:"mundo"}]}]})})')
+    assert br.evaluate('store.sessions.some(s=>s.id==="imp-1")')
 
     # GitHub onboarding is an actual app action, available before loading a model.
     git=browser.new_page(viewport={'width':390,'height':844})
