@@ -8,19 +8,20 @@ jobs:
     steps:
       - name: Query Hugging Face metadata (read-only)
         run: |
-          for q in "sdxl-turbo gguf" "sdxl gguf stable-diffusion.cpp" "juggernaut gguf"; do
+          for q in "flux ae vae" "flux vae ae.safetensors"; do
             echo "### search $q"
             curl -sG "https://huggingface.co/api/models" --data-urlencode "search=$q" --data-urlencode limit=8 | python3 -c 'import json,sys
           for m in json.load(sys.stdin): print(m["id"],m.get("downloads"))'
           done
-          for r in black-forest-labs/FLUX.1-schnell Comfy-Org/flux1-schnell stabilityai/sdxl-turbo stabilityai/sdxl-vae madebyollin/sdxl-vae-fp16-fix; do
+          for r in OlegSkutte/sdxl-turbo-GGUF off-grid-ai/juggernaut-xl-v9-GGUF Comfy-Org/Lumina_Image_2.0_Repackaged Comfy-Org/z_image_turbo; do
             echo "=== $r"
             curl -s "https://huggingface.co/api/models/$r?blobs=true" | python3 -c '
           import json,sys
           d=json.load(sys.stdin)
           print("sha",d.get("sha"),"license",(d.get("cardData") or {}).get("license"),"gated",d.get("gated"))
           for s in d.get("siblings",[]):
-              if s["rfilename"].endswith((".gguf",".safetensors")) and "/" not in s["rfilename"]:
-                  print(s["rfilename"],s.get("size"),(s.get("lfs") or {}).get("sha256"))
+              n=s["rfilename"]
+              if n.endswith((".gguf",".safetensors")) and ("vae" in n.lower() or "ae." in n or n.endswith(".gguf")):
+                  print(n,s.get("size"),(s.get("lfs") or {}).get("sha256"))
           ' || echo "not found"
           done
