@@ -570,7 +570,7 @@ public class InferenceService extends Service {
     if (!ModelStore.installed(this, model))
       throw new IOException("Primero descarga el modelo de imágenes completo.");
     if (ImageSafety.blocked(request.optString("prompt")))
-      throw new IOException("Auren no genera imágenes sexuales ni explícitas. Describe otra escena.");
+      throw new IOException("No se generan imágenes sexuales con menores de edad. Cambia la descripción.");
     // The language model and the image model never fit in memory together.
     Engine.unload();
     active = "";

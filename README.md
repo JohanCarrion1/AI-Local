@@ -203,7 +203,7 @@ Ajustes → **Creatividad** controla temperatura, top-k, top-p, min-p y penaliza
 
 La página **Imágenes** crea imágenes sin internet con stable-diffusion.cpp (compilado como `libauren_sd.so`, con su propia copia de ggml para no chocar con llama.cpp). Antes de generar, Auren descarga el modelo elegido, descarga el modelo de chat de la memoria y guarda el resultado en el almacenamiento privado de la app; desde la galería se puede guardar un PNG donde quieras.
 
-- **Contenido apto**: solo se admiten modelos base oficiales y Auren rechaza descripciones sexuales o explícitas (inglés y español) antes de cargar nada. Ningún filtro es perfecto: es una barrera de prompt, no un clasificador de imágenes.
+- **Sin restricciones, dentro de la ley**: Auren no filtra el contenido de adultos ni exige modelos «solo seguros». El único bloqueo es el mínimo legal: se rechazan descripciones que sexualicen a menores. Eres responsable de lo que generas y compartes; no crees imágenes de personas reales sin su consentimiento.
 - **RAM**: cada modelo declara cuánta memoria necesita; los que no caben en tu teléfono se marcan «requiere más RAM» y piden confirmación.
 - **Catálogo**: `image_models.json` solo admite entradas con repositorio, revisión, tamaño y SHA-256 verificados (`check_catalog.py` lo comprueba). En esta versión el catálogo se entrega vacío hasta verificar los archivos.
 - No se puede cancelar una imagen a mitad de generación con la versión fijada de stable-diffusion.cpp.

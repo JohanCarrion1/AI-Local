@@ -6,14 +6,14 @@ import org.junit.Test;
 
 public class ImageSafetyTest {
   @Test
-  public void refusesSuggestiveEnglishAndSpanish() {
-    for (String p : new String[] {"a nude woman", "NSFW anime", "mujer desnuda en la playa", "foto sensual", "modelo en lencería", "an erotic scene"})
+  public void refusesSexualContentWithMinors() {
+    for (String p : new String[] {"nude teen girl", "niña desnuda", "loli", "sexy schoolgirl", "adolescente en lencería"})
       assertTrue(p, ImageSafety.blocked(p));
   }
 
   @Test
-  public void allowsOrdinaryPrompts() {
-    for (String p : new String[] {"un gato astronauta en la luna", "castle on a cliff at sunset, oil painting", "mujer sonriendo en un campo de girasoles", "Essex landscape", "sextant on a ship"})
+  public void allowsEverythingElse() {
+    for (String p : new String[] {"mujer adulta desnuda, arte clásico", "NSFW anime adult", "un gato astronauta", "niños jugando en un parque", "Essex landscape"})
       assertFalse(p, ImageSafety.blocked(p));
   }
 }
