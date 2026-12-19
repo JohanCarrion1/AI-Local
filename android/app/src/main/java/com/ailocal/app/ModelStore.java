@@ -9,7 +9,14 @@ import org.json.JSONObject;
 
 final class ModelStore {
   static JSONArray catalog(Context context) throws Exception {
-    try (java.io.InputStream in = context.getAssets().open("models.json")) {
+    JSONArray all = read(context, "models.json");
+    JSONArray images = read(context, "image_models.json");
+    for (int i = 0; i < images.length(); i++) all.put(images.get(i));
+    return all;
+  }
+
+  private static JSONArray read(Context context, String name) throws Exception {
+    try (java.io.InputStream in = context.getAssets().open(name)) {
       java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
       byte[] buffer = new byte[8192];
       int length;

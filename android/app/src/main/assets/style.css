@@ -1361,3 +1361,15 @@ input[type="checkbox"] {
 .sampling-box.hidden { display: none; }
 .sampling-box input { padding: 6px 8px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; }
 .chat-backup { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+
+#imagine select, #imagine textarea { width: 100%; margin: 6px 0; }
+#imagine .sampling-box { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0 12px; }
+#imagine .sampling-box label { display: grid; gap: 4px; font-size: 12px; }
+#imgGo { width: 100%; margin-top: 4px; }
+#imgBar { width: 100%; margin: 8px 0; }
+#imgResult { margin: 14px 0; }
+#imgResult img { width: 100%; border-radius: 16px; display: block; }
+#imgResult figcaption { display: flex; gap: 8px; margin-top: 8px; }
+.img-gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.img-gallery img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; cursor: pointer; }
+#imgDownloadBox { margin: 8px 0; }

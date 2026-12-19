@@ -142,6 +142,47 @@
             memoria suficiente para todos los contextos.
           </p>
         </section>
+        <section id="imagine" class="page content-page hidden">
+          <div class="page-heading">
+            <span class="eyebrow">CREA EN TU TELÉFONO</span>
+            <h1>Generar imágenes</h1>
+            <p>
+              Todo ocurre en el dispositivo, sin filtros de contenido salvo lo ilegal: nada sexual con menores. Eres responsable de lo que
+              creas y compartes (sin suplantar a personas reales).
+            </p>
+          </div>
+          <label for="imgModel" class="sr">Modelo de imágenes</label>
+          <select id="imgModel"></select>
+          <small id="imgModelInfo" class="composer-note"></small>
+          <div id="imgDownloadBox">
+            <button id="imgDownload" class="primary">Descargar modelo</button>
+            <div id="imgProgress"></div>
+          </div>
+          <label for="imgPrompt" class="sr">Descripción</label>
+          <textarea
+            id="imgPrompt"
+            rows="4"
+            maxlength="800"
+            placeholder="Un zorro astronauta flotando entre nubes de colores, ilustración detallada…"
+          ></textarea>
+          <div class="sampling-box">
+            <label>Tamaño<select id="imgSize"></select></label>
+            <label>Pasos<input id="imgSteps" type="number" min="1" max="50" /></label>
+            <label>Semilla<input id="imgSeed" type="number" placeholder="aleatoria" /></label>
+          </div>
+          <button id="imgGo" class="primary">Generar imagen</button>
+          <div id="imgStatus" class="composer-note hidden"></div>
+          <progress id="imgBar" class="hidden" max="1" value="0"></progress>
+          <figure id="imgResult" class="hidden">
+            <img id="imgOut" alt="Imagen generada" />
+            <figcaption>
+              <button id="imgSave" class="quiet">Guardar</button>
+              <button id="imgAgain" class="quiet">Otra variación</button>
+            </figcaption>
+          </figure>
+          <div class="sectionhead"><h2>Galería</h2><span id="imgCount"></span></div>
+          <div id="imgGallery" class="img-gallery"></div>
+        </section>
         <section id="github" class="page content-page hidden">
           <div class="page-heading">
             <span class="eyebrow">TU ESPACIO DE TRABAJO</span>
@@ -244,6 +285,11 @@
           <svg viewBox="0 0 24 24">
             <path d="m8 6-6 6 6 6M16 6l6 6-6 6M14 3l-4 18" /></svg
           >Conectar a GitHub</button
+        ><button data-page="imagine">
+          <svg viewBox="0 0 24 24">
+            <path d="M4 5h16v14H4ZM4 16l5-5 4 4 3-3 4 4M9 9h.01" /></svg
+          >Imágenes
+        </button
         ><button data-page="library">
           <svg viewBox="0 0 24 24">
             <path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5" /></svg
@@ -559,7 +605,7 @@
       </section>
       <small id="settingsStatus" role="status"
         >Los ajustes se guardan en este teléfono.</small
-      ><small class="version">Auren · 2.11.0</small>
+      ><small class="version">Auren · 2.12.0</small>
     </dialog>
     <dialog
       id="modelPicker"
@@ -594,5 +640,6 @@
     <script src="agent.js"></script>
     <script src="app.js"></script>
     <script src="branches.js"></script>
+    <script src="imagine.js"></script>
   </body>
 </html>
