@@ -1,0 +1,21 @@
+name: hf-probe
+on:
+  push:
+    branches: [chore/hf-probe]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Query Hugging Face metadata (read-only)
+        run: |
+          for r in Green-Sky/SD-Turbo-GGUF Green-Sky/SDXL-Turbo-GGUF gpustack/stable-diffusion-v1-5-GGUF leejet/FLUX.1-schnell-gguf city96/t5-v1_1-xxl-encoder-gguf comfyanonymous/flux_text_encoders gpustack/FLUX.1-schnell-GGUF second-state/stable-diffusion-v1-5-GGUF; do
+            echo "=== $r"
+            curl -sf "https://huggingface.co/api/models/$r?blobs=true" | python3 -c '
+          import json,sys
+          d=json.load(sys.stdin)
+          print("sha",d.get("sha"),"license",(d.get("cardData") or {}).get("license"))
+          for s in d.get("siblings",[]):
+              if s["rfilename"].endswith((".gguf",".safetensors")):
+                  print(s["rfilename"],s.get("size"),(s.get("lfs") or {}).get("sha256"))
+          ' || echo "not found"
+          done
