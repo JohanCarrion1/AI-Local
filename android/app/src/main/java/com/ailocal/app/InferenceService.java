@@ -501,6 +501,7 @@ public class InferenceService extends Service {
             if (action.equals("load")) load(request);
             else if (action.equals("chat")) generate(request, image, width, height);
             else if (action.equals("delete")) delete(request);
+            else if (action.equals("imagine")) imagine(request);
             else throw new IOException("Operación del modelo desconocida");
             set("status", "success");
           } catch (Throwable e) {
@@ -560,6 +561,58 @@ public class InferenceService extends Service {
     activeContext = context;
     engineInfo = new JSONObject(Engine.stats());
     activeImageTokens = request.optInt("imageTokens", 256) == 512 ? 512 : 256;
+  }
+
+  private void imagine(JSONObject request) throws Exception {
+    JSONObject model = ModelStore.find(models, request.getString("id"));
+    if (!model.optString("kind").equals("image"))
+      throw new IOException("Ese modelo no genera imágenes.");
+    if (!ModelStore.installed(this, model))
+      throw new IOException("Primero descarga el modelo de imágenes completo.");
+    if (ImageSafety.blocked(request.optString("prompt")))
+      throw new IOException("Auren no genera imágenes sexuales ni explícitas. Describe otra escena.");
+    // The language model and the image model never fit in memory together.
+    Engine.unload();
+    active = "";
+    activeContext = 0;
+    set("modelName", model.getString("name"));
+    java.util.Map<String, String> paths = new java.util.HashMap<>();
+    JSONArray files = model.getJSONArray("files");
+    for (int k = 0; k < files.length(); k++)
+      paths.put(
+          files.getJSONObject(k).optString("role", "model"),
+          ModelStore.file(this, files.getJSONObject(k)).getPath());
+    int steps = Math.max(1, Math.min(50, request.optInt("steps", model.optInt("steps", 4))));
+    int size = Math.max(256, Math.min(1024, request.optInt("size", 512))) / 64 * 64;
+    float cfg = (float) request.optDouble("cfg", model.optDouble("cfg", 1.0));
+    long seed = request.optLong("seed", System.nanoTime() & 0x7fffffffL);
+    java.io.File dir = new java.io.File(getFilesDir(), "gen");
+    dir.mkdirs();
+    java.io.File[] old = dir.listFiles();
+    if (old != null && old.length > 200) {
+      java.util.Arrays.sort(old, (a, b) -> Long.compare(a.lastModified(), b.lastModified()));
+      for (int k = 0; k < old.length - 150; k++) old[k].delete();
+    }
+    String name = UUID.randomUUID().toString().replace("-", "") + ".png";
+    try {
+      progress("Cargando modelo de imágenes", 0, 1);
+      ImageEngine.load(
+          paths.get("model"), paths.get("diffusion"), paths.get("clip_l"), paths.get("t5xxl"), paths.get("vae"));
+      ImageEngine.generate(
+          ChatContext.redact(request.getString("prompt")),
+          request.optString("negative", model.optString("negative", "")),
+          size,
+          size,
+          steps,
+          cfg,
+          seed,
+          new java.io.File(dir, name),
+          (step, total) -> progress("Generando imagen", step, total));
+    } finally {
+      ImageEngine.free();
+    }
+    set("answer", name);
+    set("seed", seed);
   }
 
   private void delete(JSONObject request) throws Exception {

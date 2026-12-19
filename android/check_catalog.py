@@ -33,3 +33,20 @@ for model in models:
         assert local_files.setdefault(asset['file'], identity) == identity, 'Conflicting local filenames'
     assert set(model.get('skills', [])) <= {'code', 'reasoning', 'chat', 'vision'}
 print(f'{len(models)} pinned models validated')
+
+images = json.loads((Path(__file__).parent / 'app/src/main/assets/image_models.json').read_text())
+ids = {m['id'] for m in models}
+roles = {'model', 'diffusion', 'clip_l', 't5xxl', 'vae'}
+for model in images:
+    assert model['kind'] == 'image' and model['id'] not in ids
+    ids.add(model['id'])
+    assert re.fullmatch(r'[0-9a-f]{40}', model['revision'])
+    assert model['name'] and model['description'] and model['ramGb'] > 0 and model['license']
+    assert any(f['role'] in {'model', 'diffusion'} for f in model['files'])
+    for asset in model['files']:
+        url = urlparse(asset['url'])
+        assert url.scheme == 'https' and url.netloc == 'huggingface.co'
+        assert '/resolve/' + model['revision'] + '/' in url.path
+        assert asset['role'] in roles and '/' not in asset['file']
+        assert re.fullmatch(r'[0-9a-f]{64}', asset['sha256']) and asset['size'] > 1_000_000
+print(f'{len(images)} image models validated')

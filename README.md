@@ -1,4 +1,4 @@
-# Auren · Android 2.11.0
+# Auren · Android 2.12.0
 
 Auren es el nuevo nombre de AI Local. Mantiene `com.ailocal.app`, la firma de actualización, los modelos descargados, el historial y los ajustes. Su icono conserva el diseño elegido: tres formas curvas en coral, naranja y dorado, centradas sobre fondo espresso. Incluye recursos adaptativos y una variante monocroma para iconos temáticos y notificaciones.
 
@@ -6,9 +6,9 @@ Asistente Android con inferencia **dentro de la aplicación**, sin Termux, Pytho
 
 ## Instalar
 
-**[Descargar Auren-2.11.0.apk directamente](https://github.com/JohanCarrion1/AI-Local/releases/download/v2.11.0/Auren-2.11.0.apk)**
+**[Descargar Auren-2.12.0.apk directamente](https://github.com/JohanCarrion1/AI-Local/releases/download/v2.12.0/Auren-2.12.0.apk)**
 
-Abre ese archivo `.apk` en un teléfono **Android 8+ de 64 bits (ARM64)** e instálalo sobre la versión anterior. No hace falta descomprimirlo. Android debe identificarlo como **Auren 2.11.0**.
+Abre ese archivo `.apk` en un teléfono **Android 8+ de 64 bits (ARM64)** e instálalo sobre la versión anterior. No hace falta descomprimirlo. Android debe identificarlo como **Auren 2.12.0**.
 
 El antiguo `ai-local-hub-package.zip` era el proyecto Python de escritorio y no se instala en Android; ya no forma parte del repositorio.
 
@@ -198,3 +198,12 @@ Ajustes → **Creatividad** controla temperatura, top-k, top-p, min-p y penaliza
 - **Estadísticas por respuesta** (tokens/s, tokens generados, primer texto).
 - **Creatividad → Personalizada:** temperatura, top-k, top-p, min-p y penalización de repetición, igual que en llama.cpp.
 - **Exportar / importar chats** en JSON desde Ajustes (el archivo incluye todas las versiones).
+
+## Generación de imágenes en el teléfono (2.12.0)
+
+La página **Imágenes** crea imágenes sin internet con stable-diffusion.cpp (compilado como `libauren_sd.so`, con su propia copia de ggml para no chocar con llama.cpp). Antes de generar, Auren descarga el modelo elegido, descarga el modelo de chat de la memoria y guarda el resultado en el almacenamiento privado de la app; desde la galería se puede guardar un PNG donde quieras.
+
+- **Contenido apto**: solo se admiten modelos base oficiales y Auren rechaza descripciones sexuales o explícitas (inglés y español) antes de cargar nada. Ningún filtro es perfecto: es una barrera de prompt, no un clasificador de imágenes.
+- **RAM**: cada modelo declara cuánta memoria necesita; los que no caben en tu teléfono se marcan «requiere más RAM» y piden confirmación.
+- **Catálogo**: `image_models.json` solo admite entradas con repositorio, revisión, tamaño y SHA-256 verificados (`check_catalog.py` lo comprueba). En esta versión el catálogo se entrega vacío hasta verificar los archivos.
+- No se puede cancelar una imagen a mitad de generación con la versión fijada de stable-diffusion.cpp.

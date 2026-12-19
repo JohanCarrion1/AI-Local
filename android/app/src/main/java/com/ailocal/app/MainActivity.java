@@ -30,6 +30,7 @@ public class MainActivity extends Activity {
   private volatile int activeContext = 0;
   private String pickerSessionId = "";
   private String pickerPurpose = "";
+  private File pendingImage;
   private int pickerLimit = 16000;
   private String exportContent = null, exportFormat = "";
   private volatile boolean busy = false;
@@ -102,9 +103,7 @@ public class MainActivity extends Activity {
     dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
     recoverInterruptedLoad();
     try {
-      models =
-          new JSONArray(
-              new String(read(getAssets().open("models.json"), 1048576), StandardCharsets.UTF_8));
+      models = ModelStore.catalog(this);
     } catch (Exception e) {
       models = new JSONArray();
     }
@@ -150,9 +149,14 @@ public class MainActivity extends Activity {
     web.getSettings().setAllowFileAccess(false);
     web.getSettings().setAllowContentAccess(false);
     web.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+    new java.io.File(getFilesDir(), "gen").mkdirs();
     WebViewAssetLoader loader =
         new WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+            .addPathHandler(
+                "/gen/",
+                new WebViewAssetLoader.InternalStoragePathHandler(
+                    this, new java.io.File(getFilesDir(), "gen")))
             .build();
     web.setWebViewClient(
         new WebViewClient() {
@@ -627,6 +631,23 @@ public class MainActivity extends Activity {
             });
         return;
       }
+      if (action.equals("saveImage")) {
+        try {
+          String name = new File(new JSONObject(payload).optString("name")).getName();
+          if (!name.matches("[0-9a-f]{32}\\.png")) return;
+          pendingImage = new File(new File(getFilesDir(), "gen"), name);
+          runOnUiThread(
+              () ->
+                  startActivityForResult(
+                      new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                          .setType("image/png")
+                          .addCategory(Intent.CATEGORY_OPENABLE)
+                          .putExtra(Intent.EXTRA_TITLE, "auren-" + name.substring(0, 8) + ".png"),
+                      15));
+        } catch (JSONException ignored) {
+        }
+        return;
+      }
       if (action.equals("openLink")) {
         try {
           String url = new JSONObject(payload).optString("url");
@@ -727,7 +748,10 @@ public class MainActivity extends Activity {
             });
         return;
       }
-      if (action.equals("chat") || action.equals("load") || action.equals("delete")) {
+      if (action.equals("chat")
+          || action.equals("load")
+          || action.equals("delete")
+          || action.equals("imagine")) {
         runOnUiThread(
             () -> {
               try {
@@ -901,6 +925,24 @@ public class MainActivity extends Activity {
   @Override
   protected void onActivityResult(int request, int result, Intent data) {
     super.onActivityResult(request, result, data);
+    if (request == 15) {
+      File source = pendingImage;
+      if (result != RESULT_OK || data == null || data.getData() == null || source == null || !source.isFile()) return;
+      Uri target = data.getData();
+      io.execute(
+          () -> {
+            try (java.io.InputStream in = new java.io.FileInputStream(source);
+                java.io.OutputStream out = getContentResolver().openOutputStream(target, "wt")) {
+              byte[] buf = new byte[16384];
+              int n;
+              while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+              event("notice", "Imagen guardada.");
+            } catch (Exception e) {
+              event("error", "No se pudo guardar la imagen: " + e.getMessage());
+            }
+          });
+      return;
+    }
     if (request == 13) {
       if (result != RESULT_OK || data == null) return;
       java.util.List<Uri> uris = new java.util.ArrayList<>();

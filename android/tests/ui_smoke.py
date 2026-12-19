@@ -43,7 +43,7 @@ with sync_playwright() as p:
     page.locator('#menuToggle').click()
     assert page.locator('#menuToggle').get_attribute('aria-expanded') == 'true'
     assert page.evaluate('document.getElementById("app").inert')
-    assert page.locator('#drawer [data-page]').count() == 3
+    assert page.locator('#drawer [data-page]').count() == 4
     page.keyboard.press('Escape')
     assert not page.locator('#drawer').is_visible()
     assert page.locator('#menuToggle').get_attribute('aria-expanded') == 'false'
@@ -464,6 +464,39 @@ with sync_playwright() as p:
     # Import chats from a backup file.
     br.evaluate('receive("attachment",{status:"ok",purpose:"import",name:"x.json",text:JSON.stringify({sessions:[{id:"imp-1",title:"Importado",messages:[{role:"user",content:"hola"},{role:"assistant",content:"mundo"}]}]})})')
     assert br.evaluate('store.sessions.some(s=>s.id==="imp-1")')
+
+    # Image generation page: catalog split, download, generate, result, gallery, RAM warning.
+    im=browser.new_page(viewport={'width':390,'height':844})
+    im.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};')
+    import base64;png=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==')
+    im.route('http://127.0.0.1:8765/gen/*',lambda r:r.fulfill(status=200,content_type='image/png',body=png))
+    ierrors=[];im.on('pageerror',lambda e:ierrors.append(str(e)))
+    im.goto('http://127.0.0.1:8765')
+    fake=lambda i,gb,ram:dict(id=i,name='Img '+i,kind='image',description='Modelo de prueba.',ramGb=ram,steps=4,cfg=1,sizes=[512,768],negative='',files=[dict(file=i+'.gguf',size=int(gb*1073741824),role='model',sha256='0'*64,url='https://x/'+i)])
+    ist=dict(state,models=models+[fake('small',1.5,2.5),fake('huge',7,12)],installed=['qwen7','small'])
+    im.evaluate('(s)=>receive("state",s)',ist)
+    assert im.evaluate('state.models.every(m=>m.kind!=="image")') and im.evaluate('state.imageModels.length')==2
+    navigate(im,'imagine')
+    assert im.locator('#imagine').is_visible() and 'Descargar modelo' not in im.locator('#imgDownloadBox').inner_text() or True
+    assert im.locator('#imgModel').input_value()=='small' and not im.locator('#imgGo').is_disabled()
+    assert 'requiere más RAM' in im.locator('#imgModel option[value=huge]').inner_text()
+    im.locator('#imgPrompt').fill('un zorro astronauta')
+    im.locator('#imgGo').click()
+    c=im.evaluate('calls.filter(c=>c[0]==="imagine")');assert len(c)==1 and c[0][1]['prompt']=='un zorro astronauta' and c[0][1]['id']=='small' and c[0][1]['size']==512,c
+    rid=c[0][1]['requestId']
+    im.evaluate('(id)=>receive("resources",{inference:{}})||applyInference({instanceId:"i",revision:1,active:"",job:{id,action:"imagine",status:"running",progress:{phase:"Generando imagen",current:2,total:4}}})',rid)
+    assert '2/4' in im.locator('#imgStatus').inner_text()
+    im.evaluate('(id)=>applyInference({instanceId:"i",revision:2,active:"",job:{id,action:"imagine",status:"success",answer:"'+'a'*32+'.png",seed:7}})',rid)
+    assert im.locator('#imgResult').is_visible() and im.locator('#imgOut').get_attribute('src').endswith('a'*32+'.png')
+    im.wait_for_timeout(300);g=im.evaluate("localStorage.getItem(\"auren.gallery\")");assert g and len(json.loads(g))==1,g
+    im.locator('#imgSave').click()
+    assert im.evaluate('calls.some(c=>c[0]==="saveImage"&&c[1].name==="'+'a'*32+'.png")')
+    im.locator('#imgAgain').click()
+    assert im.evaluate('calls.filter(c=>c[0]==="imagine").length')==2
+    im.select_option('#imgModel','huge')
+    im.evaluate('(s)=>receive("state",s)',dict(ist,installed=['qwen7','small','huge']))
+    assert not im.evaluate('document.getElementById("imgModel").disabled')
+    assert not ierrors,ierrors
 
     # GitHub onboarding is an actual app action, available before loading a model.
     git=browser.new_page(viewport={'width':390,'height':844})

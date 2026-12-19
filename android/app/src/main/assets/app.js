@@ -163,7 +163,7 @@ function persist() {
   renderHistory();
 }
 function page(id) {
-  if (!["chat", "library", "github"].includes(id)) return;
+  if (!["chat", "library", "github", "imagine"].includes(id)) return;
   currentPage = id;
   closeDrawer();
   if ($("settings").open) $("settings").close();
@@ -313,7 +313,9 @@ function updateHeader() {
       ? m?.name || "Auren"
       : currentPage === "library"
         ? "Modelos"
-        : "GitHub";
+        : currentPage === "imagine"
+          ? "Imágenes"
+          : "GitHub";
   $("modelState").textContent =
     operationKind === "load"
       ? operationStatus || "Cargando…"
@@ -1502,7 +1504,9 @@ function applyInference(data) {
   const target = store.sessions.find((s) => s.id === job.sessionId);
   const conflicting =
     target?.pending && target.requestId && target.requestId !== job.id;
-  if (job.id && !conflicting) {
+  if (job.action === "imagine") {
+    if (typeof imagineJob === "function") imagineJob(job);
+  } else if (job.id && !conflicting) {
     if (
       job.status === "running" &&
       !handledNativeJobs.has(job.id) &&
@@ -1609,6 +1613,8 @@ window.receive = (type, data) => {
   switch (type) {
     case "state": {
       const was = state.connected;
+      data.imageModels = (data.models || []).filter((m) => m.kind === "image");
+      data.models = (data.models || []).filter((m) => m.kind !== "image");
       state = data;
       renderResources(data);
       $("repoArea").classList.toggle("hidden", !data.connected);
