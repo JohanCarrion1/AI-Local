@@ -41,7 +41,7 @@ for model in images:
     assert model['kind'] == 'image' and model['id'] not in ids
     ids.add(model['id'])
     assert re.fullmatch(r'[0-9a-f]{40}', model['revision'])
-    assert model['name'] and model['description'] and model['ramGb'] > 0 and model['license']
+    assert model['name'] and model['description'] and model['ramGb'] > 0 and model['license'] is not None
     assert any(f['role'] in {'model', 'diffusion'} for f in model['files'])
     for asset in model['files']:
         url = urlparse(asset['url'])

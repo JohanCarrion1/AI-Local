@@ -205,5 +205,5 @@ La página **Imágenes** crea imágenes sin internet con stable-diffusion.cpp (c
 
 - **Sin restricciones, dentro de la ley**: Auren no filtra el contenido de adultos ni exige modelos «solo seguros». El único bloqueo es el mínimo legal: se rechazan descripciones que sexualicen a menores. Eres responsable de lo que generas y compartes; no crees imágenes de personas reales sin su consentimiento.
 - **RAM**: cada modelo declara cuánta memoria necesita; los que no caben en tu teléfono se marcan «requiere más RAM» y piden confirmación.
-- **Catálogo**: `image_models.json` solo admite entradas con repositorio, revisión, tamaño y SHA-256 verificados (`check_catalog.py` lo comprueba). En esta versión el catálogo se entrega vacío hasta verificar los archivos.
+- **Catálogo**: `image_models.json` solo admite entradas con repositorio, revisión, tamaño y SHA-256 verificados (`check_catalog.py` lo comprueba). Incluye SD-Turbo, SD 1.5, SDXL-Turbo y Juggernaut XL v9, verificados contra la API de Hugging Face. FLUX.1 queda fuera hasta encontrar un VAE descargable sin cuenta (el oficial exige iniciar sesión).
 - No se puede cancelar una imagen a mitad de generación con la versión fijada de stable-diffusion.cpp.

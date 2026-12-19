@@ -1,1 +1,103 @@
-[]
+[
+  {
+    "id": "sdturbo",
+    "name": "SD-Turbo · rápido",
+    "kind": "image",
+    "revision": "19a31586d02d64a73b4419bc193b3ecfaf38e1f0",
+    "description": "Imágenes en 1–4 pasos, la opción más ágil para tu teléfono. Licencia de Stability (uso no comercial).",
+    "ramGb": 3,
+    "steps": 4,
+    "cfg": 1.0,
+    "sizes": [
+      512
+    ],
+    "defaultSize": 512,
+    "license": "stability-ai-community",
+    "negative": "",
+    "files": [
+      {
+        "file": "sd_turbo-f16-q8_0.gguf",
+        "size": 2023745376,
+        "sha256": "d50be7655f0a554cf8041c145d88b210bd5f3c545423119dee62ae08cae51580",
+        "role": "model",
+        "url": "https://huggingface.co/Green-Sky/SD-Turbo-GGUF/resolve/19a31586d02d64a73b4419bc193b3ecfaf38e1f0/sd_turbo-f16-q8_0.gguf"
+      }
+    ]
+  },
+  {
+    "id": "sd15",
+    "name": "Stable Diffusion 1.5 · ligero",
+    "kind": "image",
+    "revision": "031b5f5df991f511b3f5fa8fed6d99048ababb69",
+    "description": "Clásico y versátil, 20 pasos. Cabe en teléfonos de 4 GB.",
+    "ramGb": 3,
+    "steps": 20,
+    "cfg": 7.0,
+    "sizes": [
+      512
+    ],
+    "defaultSize": 512,
+    "license": "creativeml-openrail-m",
+    "negative": "low quality, blurry, deformed, extra fingers, watermark, text",
+    "files": [
+      {
+        "file": "stable-diffusion-v1-5-pruned-emaonly-Q8_0.gguf",
+        "size": 1763578176,
+        "sha256": "d0555243938c62faeefb4ac93f6c7a053ad373a4290c5256bce229aeb193bf94",
+        "role": "model",
+        "url": "https://huggingface.co/second-state/stable-diffusion-v1-5-GGUF/resolve/031b5f5df991f511b3f5fa8fed6d99048ababb69/stable-diffusion-v1-5-pruned-emaonly-Q8_0.gguf"
+      }
+    ]
+  },
+  {
+    "id": "sdxlturbo",
+    "name": "SDXL-Turbo · grande",
+    "kind": "image",
+    "revision": "62a28b8b2c3cb4bf76d9aad45a5b798047dc786c",
+    "description": "Más detalle que SD-Turbo en 1–4 pasos. Necesita un teléfono con bastante RAM.",
+    "ramGb": 6.5,
+    "steps": 4,
+    "cfg": 1.0,
+    "sizes": [
+      512
+    ],
+    "defaultSize": 512,
+    "license": "stability-ai-community",
+    "negative": "",
+    "files": [
+      {
+        "file": "sd_xl_turbo_1.0.q8_0.gguf",
+        "size": 4098988672,
+        "sha256": "f5659e6cdad699b1432870cc9fe811359e45c8a331687be505d0ba05c8364720",
+        "role": "model",
+        "url": "https://huggingface.co/OlegSkutte/sdxl-turbo-GGUF/resolve/62a28b8b2c3cb4bf76d9aad45a5b798047dc786c/sd_xl_turbo_1.0.q8_0.gguf"
+      }
+    ]
+  },
+  {
+    "id": "juggernautxl",
+    "name": "Juggernaut XL v9 · grande",
+    "kind": "image",
+    "revision": "3b5928611268c2361e0b53cf27590173ec99654c",
+    "description": "SDXL fotorrealista de alta calidad. Lento y con mucha RAM: solo para teléfonos potentes.",
+    "ramGb": 6,
+    "steps": 25,
+    "cfg": 5.0,
+    "sizes": [
+      768,
+      1024
+    ],
+    "defaultSize": 768,
+    "license": "creativeml-openrail-m",
+    "negative": "low quality, blurry, deformed, extra fingers, watermark, text",
+    "files": [
+      {
+        "file": "juggernaut-xl-v9-Q4_K.gguf",
+        "size": 2965023776,
+        "sha256": "a2d08292fd9c036f9f1b0bc7754d5e2ac262ecec79a0f2fcdc9b2c35afd56705",
+        "role": "model",
+        "url": "https://huggingface.co/off-grid-ai/juggernaut-xl-v9-GGUF/resolve/3b5928611268c2361e0b53cf27590173ec99654c/juggernaut-xl-v9-Q4_K.gguf"
+      }
+    ]
+  }
+]
