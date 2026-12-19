@@ -8,14 +8,19 @@ jobs:
     steps:
       - name: Query Hugging Face metadata (read-only)
         run: |
-          for r in Green-Sky/SD-Turbo-GGUF Green-Sky/SDXL-Turbo-GGUF gpustack/stable-diffusion-v1-5-GGUF leejet/FLUX.1-schnell-gguf city96/t5-v1_1-xxl-encoder-gguf comfyanonymous/flux_text_encoders gpustack/FLUX.1-schnell-GGUF second-state/stable-diffusion-v1-5-GGUF; do
+          for q in "sdxl-turbo gguf" "sdxl gguf stable-diffusion.cpp" "juggernaut gguf"; do
+            echo "### search $q"
+            curl -sG "https://huggingface.co/api/models" --data-urlencode "search=$q" --data-urlencode limit=8 | python3 -c 'import json,sys
+          for m in json.load(sys.stdin): print(m["id"],m.get("downloads"))'
+          done
+          for r in black-forest-labs/FLUX.1-schnell Comfy-Org/flux1-schnell stabilityai/sdxl-turbo stabilityai/sdxl-vae madebyollin/sdxl-vae-fp16-fix; do
             echo "=== $r"
-            curl -sf "https://huggingface.co/api/models/$r?blobs=true" | python3 -c '
+            curl -s "https://huggingface.co/api/models/$r?blobs=true" | python3 -c '
           import json,sys
           d=json.load(sys.stdin)
-          print("sha",d.get("sha"),"license",(d.get("cardData") or {}).get("license"))
+          print("sha",d.get("sha"),"license",(d.get("cardData") or {}).get("license"),"gated",d.get("gated"))
           for s in d.get("siblings",[]):
-              if s["rfilename"].endswith((".gguf",".safetensors")):
+              if s["rfilename"].endswith((".gguf",".safetensors")) and "/" not in s["rfilename"]:
                   print(s["rfilename"],s.get("size"),(s.get("lfs") or {}).get("sha256"))
           ' || echo "not found"
           done
