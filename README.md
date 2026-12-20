@@ -1,4 +1,4 @@
-# Auren · Android 2.12.0
+# Auren · Android 2.12.1
 
 Auren es el nuevo nombre de AI Local. Mantiene `com.ailocal.app`, la firma de actualización, los modelos descargados, el historial y los ajustes. Su icono conserva el diseño elegido: tres formas curvas en coral, naranja y dorado, centradas sobre fondo espresso. Incluye recursos adaptativos y una variante monocroma para iconos temáticos y notificaciones.
 
@@ -6,9 +6,9 @@ Asistente Android con inferencia **dentro de la aplicación**, sin Termux, Pytho
 
 ## Instalar
 
-**[Descargar Auren-2.12.0.apk directamente](https://github.com/JohanCarrion1/AI-Local/releases/download/v2.12.0/Auren-2.12.0.apk)**
+**[Descargar Auren-2.12.1.apk directamente](https://github.com/JohanCarrion1/AI-Local/releases/download/v2.12.1/Auren-2.12.1.apk)**
 
-Abre ese archivo `.apk` en un teléfono **Android 8+ de 64 bits (ARM64)** e instálalo sobre la versión anterior. No hace falta descomprimirlo. Android debe identificarlo como **Auren 2.12.0**.
+Abre ese archivo `.apk` en un teléfono **Android 8+ de 64 bits (ARM64)** e instálalo sobre la versión anterior. No hace falta descomprimirlo. Android debe identificarlo como **Auren 2.12.1**.
 
 El antiguo `ai-local-hub-package.zip` era el proyecto Python de escritorio y no se instala en Android; ya no forma parte del repositorio.
 
@@ -45,7 +45,7 @@ La lectura de imágenes utiliza selección determinista de tokens para evitar va
 5. Para fotos, carga un modelo de **Visión** (SmolVLM 500M o Qwen2.5-VL 7B si hay recursos), pulsa Imagen y selecciona una imagen con el selector de Android. Qwen Coder admite texto, no imágenes. Espera la miniatura con nombre y dimensiones antes de enviar. La foto se corrige por orientación EXIF y se reduce a un máximo de 1024 píxeles. Las copias privadas sobreviven al cambio de pantalla y permiten preguntar de nuevo por la última foto del chat; se conservan hasta 24 fotos y después se eliminan las más antiguas. Si falta el archivo se solicita adjuntarlo de nuevo, sin enviar silenciosamente un turno sin imagen. Borrar todo el historial elimina esas copias.
 6. Menú → Conectar a GitHub: conecta un token de acceso personal, selecciona un repositorio y rama, abre una carpeta o archivo, edita el texto y revisa antes de guardar un commit. Puedes llevar el archivo al chat para pedir una revisión y copiar una respuesta al editor; revisa el resultado antes del commit. Si el archivo cambió remotamente, recárgalo: no se sobrescriben conflictos silenciosamente. No se ejecutan comandos del modelo ni se publican sus respuestas automáticamente. Pulsa Desconectar para borrar el token.
 
-## Catálogo de descarga (37 opciones)
+## Catálogo de descarga (46 opciones)
 
 | Modelo | Cuantización | Descarga aprox. | Entrada |
 |---|---|---:|---|
@@ -83,6 +83,15 @@ La lectura de imágenes utiliza selección determinista de tokens para evitar va
 | Qwen Coder · 0.5B | Q4_K_M | 0.49 GB | Texto |
 | Qwen Coder · 3B | Q4_K_M | 2.10 GB | Texto |
 | SmolVLM · 500M | Q8_0 | 0.55 GB | Texto + imagen |
+| Qwen3 · 30B‑A3B (MoE) | Q4_K_M | 18.63 GB | Texto |
+| Qwen3‑Coder · 30B‑A3B | Q4_K_M | 18.56 GB | Texto |
+| QwQ · 32B | Q4_K_M | 19.85 GB | Texto |
+| DeepSeek‑R1 Distill · 32B | Q4_K_M | 19.85 GB | Texto |
+| Mistral Small 3.2 · 24B | Q4_K_M | 14.33 GB | Texto |
+| Qwen3 · 32B Abliterated | Q4_K_M | 19.76 GB | Texto |
+| Qwen3 · 30B‑A3B Abliterated | Q4_K_M | 18.56 GB | Texto |
+| Qwen2.5‑Coder · 32B Abliterated | Q4_K_M | 19.85 GB | Texto |
+| DeepSeek‑R1 Distill · 32B Abliterated | Q4_K_M | 19.85 GB | Texto |
 
 Las referencias y hashes se fijan en `android/app/src/main/assets/models.json`. Los modelos oficiales Qwen son de Qwen; la variante abliterated es comunitaria. Consulta licencias y fichas en los repositorios Hugging Face enlazados en el catálogo. La variante abliterated no mejora necesariamente la calidad. Las estimaciones de memoria no son garantías: el sistema operativo y otras apps consumen memoria. La vista inicial **Para tu celular · 2–6B** incluye los modelos ligeros nuevos, los modelos/versiones de 3B a 6B y variantes adicionales Q5/Q6. Q5 y Q6 aumentan precisión de cuantización, tamaño y RAM; no son modelos con más parámetros. **Grandes · 7B+** mantiene los modelos mayores y Todos conserva el catálogo completo. El anterior filtro 5B+ ocultaba el Coder 3B; ahora queda visible desde el inicio. El buscador y los filtros separan código, razonamiento, conversación y visión. Las tarjetas distinguen margen suficiente, margen ajustado, posible necesidad de más RAM libre y tamaños superiores a la RAM física visible. Descargar no garantiza que un teléfono pueda cargar el modelo. El motor usa CPU, hasta 4 hilos, contexto inicial de texto de 2048 (configurable hasta 4096), respuestas de hasta 4096 tokens y continuación automática acotada para respuestas más largas. En teléfonos básicos los modelos grandes pueden ser lentos o Android puede cerrar el proceso por falta de memoria.
 
@@ -207,3 +216,7 @@ La página **Imágenes** crea imágenes sin internet con stable-diffusion.cpp (c
 - **RAM**: cada modelo declara cuánta memoria necesita; los que no caben en tu teléfono se marcan «requiere más RAM» y piden confirmación.
 - **Catálogo**: `image_models.json` solo admite entradas con repositorio, revisión, tamaño y SHA-256 verificados (`check_catalog.py` lo comprueba). Incluye SD-Turbo, SD 1.5, SDXL-Turbo y Juggernaut XL v9, verificados contra la API de Hugging Face. FLUX.1 queda fuera hasta encontrar un VAE descargable sin cuenta (el oficial exige iniciar sesión).
 - No se puede cancelar una imagen a mitad de generación con la versión fijada de stable-diffusion.cpp.
+
+## Modelos de 24B a 32B (2.12.1)
+
+Se añaden Qwen3 30B‑A3B, Qwen3‑Coder 30B‑A3B, QwQ 32B, DeepSeek‑R1 Distill 32B, Mistral Small 3.2 24B y cuatro variantes abliterated, con tamaños y SHA‑256 verificados en Hugging Face. Pesan de 14 a 20 GB y están pensados para PC o teléfonos con 24 GB o más de RAM; en un móvil de 4–8 GB la tarjeta los marca como no recomendados. Los modelos **A3B** son mezcla de expertos: solo 3B parámetros se activan por token, así que son mucho más rápidos que un 32B denso.
