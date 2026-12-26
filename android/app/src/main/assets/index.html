@@ -232,6 +232,16 @@
             >
               Abrir archivo o carpeta
             </button>
+            <label for="repoQuery">Buscar en el repositorio</label>
+            <input id="repoQuery" placeholder="nombre de archivo o texto del código" />
+            <div class="row">
+              <button id="repoFind" class="quiet">Por nombre de archivo</button>
+              <button id="repoSearch" class="quiet">Dentro del código</button>
+            </div>
+            <small class="composer-note">
+              Funciona con repositorios grandes. La búsqueda en el código solo
+              mira la rama principal y archivos de hasta 384 KB.
+            </small>
             <div id="directory"></div>
             <div id="editorArea" class="hidden">
               <label for="editor">Contenido del archivo</label
@@ -605,7 +615,7 @@
       </section>
       <small id="settingsStatus" role="status"
         >Los ajustes se guardan en este teléfono.</small
-      ><small class="version">Auren · 2.12.0</small>
+      ><small class="version">Auren · 2.12.2</small>
     </dialog>
     <dialog
       id="modelPicker"

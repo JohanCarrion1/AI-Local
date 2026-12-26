@@ -1418,6 +1418,19 @@ $("read").onclick = () => {
   $("editorArea").classList.add("hidden");
   command("read", opened);
 };
+function repoSearch(mode) {
+  const repo = $("repoSelect").value,
+    query = $("repoQuery").value.trim();
+  if (!repo) return toast("Elige un repositorio primero.", true);
+  if (query.length < 2) return toast("Escribe al menos 2 letras.", true);
+  $("directory").replaceChildren(el("small", "composer-note", "Buscando…"));
+  command(mode, { repo, branch: $("branch").value || "main", query });
+}
+$("repoFind").onclick = () => repoSearch("find");
+$("repoSearch").onclick = () => repoSearch("search");
+$("repoQuery").onkeydown = (e) => {
+  if (e.key === "Enter") repoSearch("find");
+};
 $("save").onclick = () => {
   if (!fileSha || !opened)
     return toast("Abre el archivo antes de guardarlo.", true);
@@ -1848,6 +1861,33 @@ window.receive = (type, data) => {
       select.value = old;
       break;
     }
+    case "found": {
+      const root = $("directory");
+      root.replaceChildren();
+      if (!data.results.length)
+        root.append(el("small", "composer-note", "Sin resultados para «" + data.query + "»."));
+      for (const f of data.results) {
+        const b = el(
+          "button",
+          "",
+          "↳ " + f.path + (f.size ? " · " + Math.max(1, Math.round(f.size / 1024)) + " KB" : ""),
+        );
+        b.onclick = () => {
+          $("filepath").value = f.path;
+          $("read").click();
+        };
+        root.append(b);
+      }
+      if (data.truncated)
+        root.append(
+          el(
+            "small",
+            "composer-note",
+            "Resultados parciales: afina la búsqueda para ver más.",
+          ),
+        );
+      break;
+    }
     case "file":
       opened = { repo: data.repo, branch: data.branch, path: data.path };
       $("repoSelect").value = data.repo;
@@ -1858,6 +1898,10 @@ window.receive = (type, data) => {
         const root = $("directory");
         root.replaceChildren();
         for (const f of data) {
+          if (f.type === "note") {
+            root.append(el("small", "composer-note", f.name));
+            continue;
+          }
           const b = el("button", "", (f.type === "dir" ? "▦ " : "↳ ") + f.name);
           b.onclick = () => {
             $("filepath").value = f.path;

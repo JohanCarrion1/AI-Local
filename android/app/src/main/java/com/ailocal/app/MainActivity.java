@@ -465,51 +465,157 @@ public class MainActivity extends Activity {
         StandardCharsets.UTF_8);
   }
 
+  /** Transient failure (timeout, 5xx, rate pause): safe to repeat for GET requests. */
+  private static final class Transient extends IOException {
+    Transient(String message) {
+      super(message);
+    }
+  }
+
+  private void requireNetwork() throws IOException {
+    android.net.ConnectivityManager cm =
+        (android.net.ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+    android.net.NetworkCapabilities caps =
+        cm == null ? null : cm.getNetworkCapabilities(cm.getActiveNetwork());
+    if (caps == null || !caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET))
+      throw new IOException(
+          "Sin conexión a Internet. Conéctate a Wi‑Fi o datos móviles y vuelve a intentarlo.");
+  }
+
   private Object github(String path, String method, JSONObject body, String auth) throws Exception {
+    return github(path, method, body, auth, 3 * 1024 * 1024);
+  }
+
+  /** GitHub call with a connectivity check, retries with backoff and a response size limit. */
+  private Object github(String path, String method, JSONObject body, String auth, int limit)
+      throws Exception {
     if (auth.trim().isEmpty())
       throw new IOException("Conecta tu cuenta con un token antes de abrir repositorios.");
-    HttpURLConnection c =
-        (HttpURLConnection) new URL("https://api.github.com" + path).openConnection();
-    c.setInstanceFollowRedirects(false);
-    c.setConnectTimeout(20000);
-    c.setReadTimeout(30000);
-    c.setRequestMethod(method);
-    c.setRequestProperty("Accept", "application/vnd.github+json");
-    c.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
-    c.setRequestProperty("Authorization", "Bearer " + auth);
-    try {
-      if (body != null) {
-        c.setDoOutput(true);
-        c.setRequestProperty("Content-Type", "application/json");
-        try (OutputStream out = c.getOutputStream()) {
-          out.write(body.toString().getBytes(StandardCharsets.UTF_8));
-        }
+    requireNetwork();
+    int attempts = method.equals("GET") ? 4 : 1;
+    IOException last = null;
+    for (int attempt = 0; attempt < attempts; attempt++) {
+      if (attempt > 0) Thread.sleep(1500L * attempt);
+      try {
+        return githubOnce(path, method, body, auth, limit);
+      } catch (Transient e) {
+        last = e;
+        requireNetwork();
       }
-      int code = c.getResponseCode();
-      if (code == 401) {
-        if (auth.equals(token)) {
-          saveToken("");
-          snapshot();
-        }
-        throw new IOException(
-            "GitHub no aceptó el token. Puede estar revocado o caducado; conecta uno válido.");
-      }
-      if (code == 403)
-        throw new IOException(
-            "GitHub rechazó el acceso. Revisa los repositorios autorizados y el permiso Contents:"
-                + " lectura y escritura; también puede haberse alcanzado el límite de peticiones.");
-      if (code < 200 || code >= 300)
-        throw new IOException(
-            code == 409 || code == 422
-                ? "El archivo cambió en GitHub. Recárgalo antes de guardar."
-                : "GitHub HTTP " + code + ". Revisa token, permisos y repositorio.");
-      try (InputStream in = c.getInputStream()) {
-        return new JSONTokener(new String(read(in, 3 * 1024 * 1024), StandardCharsets.UTF_8))
-            .nextValue();
-      }
-    } finally {
-      c.disconnect();
     }
+    throw last;
+  }
+
+  private Object githubOnce(String path, String method, JSONObject body, String auth, int limit)
+      throws Exception {
+    String target = "https://api.github.com" + path;
+    for (int hop = 0; hop < 4; hop++) {
+      HttpURLConnection c = (HttpURLConnection) new URL(target).openConnection();
+      c.setInstanceFollowRedirects(false);
+      c.setConnectTimeout(20000);
+      c.setReadTimeout(90000);
+      c.setRequestMethod(method);
+      c.setRequestProperty("Accept", "application/vnd.github+json");
+      c.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
+      c.setRequestProperty("Accept-Encoding", "gzip");
+      c.setRequestProperty("Authorization", "Bearer " + auth);
+      try {
+        if (body != null) {
+          c.setDoOutput(true);
+          c.setRequestProperty("Content-Type", "application/json");
+          try (OutputStream out = c.getOutputStream()) {
+            out.write(body.toString().getBytes(StandardCharsets.UTF_8));
+          }
+        }
+        int code = c.getResponseCode();
+        if ((code == 301 || code == 302 || code == 307 || code == 308)
+            && c.getHeaderField("Location") != null) {
+          // Renamed or transferred repositories answer with a redirect on the same API host.
+          String next = c.getHeaderField("Location");
+          if (!next.startsWith("https://api.github.com/"))
+            throw new IOException("GitHub redirigió a un servidor no permitido.");
+          target = next;
+          continue;
+        }
+        if (code == 401) {
+          if (auth.equals(token)) {
+            saveToken("");
+            snapshot();
+          }
+          throw new IOException(
+              "GitHub no aceptó el token. Puede estar revocado o caducado; conecta uno válido.");
+        }
+        if (code == 403 || code == 429) {
+          String retry = c.getHeaderField("Retry-After");
+          String remaining = c.getHeaderField("X-RateLimit-Remaining");
+          String reset = c.getHeaderField("X-RateLimit-Reset");
+          if (retry != null && retry.trim().matches("\\d+") && Long.parseLong(retry.trim()) <= 10)
+            throw new Transient("GitHub pidió esperar unos segundos.");
+          if ("0".equals(remaining) || code == 429 || retry != null) {
+            String when = "";
+            if (reset != null && reset.trim().matches("\\d+"))
+              when =
+                  " Vuelve a intentarlo a las "
+                      + new java.text.SimpleDateFormat("HH:mm", Locale.getDefault())
+                          .format(new Date(Long.parseLong(reset.trim()) * 1000))
+                      + ".";
+            throw new IOException("Se alcanzó el límite de peticiones de GitHub." + when);
+          }
+          throw new IOException(
+              "GitHub rechazó el acceso. Revisa los repositorios autorizados y el permiso"
+                  + " Contents: lectura y escritura.");
+        }
+        if (code == 404)
+          throw new IOException(
+              "GitHub no encontró eso. Revisa el repositorio, la rama, la ruta y que el token tenga"
+                  + " acceso.");
+        if (code >= 500) throw new Transient("GitHub no responde (HTTP " + code + ").");
+        if (code < 200 || code >= 300)
+          throw new IOException(
+              code == 409 || code == 422
+                  ? "El archivo cambió en GitHub. Recárgalo antes de guardar."
+                  : "GitHub HTTP " + code + ". Revisa token, permisos y repositorio.");
+        InputStream in = c.getInputStream();
+        if ("gzip".equalsIgnoreCase(c.getContentEncoding()))
+          in = new java.util.zip.GZIPInputStream(in);
+        return new JSONTokener(new String(read(in, limit), StandardCharsets.UTF_8)).nextValue();
+      } catch (java.net.SocketTimeoutException
+          | java.net.UnknownHostException
+          | java.net.ConnectException
+          | javax.net.ssl.SSLException
+          | java.io.EOFException e) {
+        throw new Transient(
+            "No hay respuesta de GitHub. Revisa tu conexión a Internet e inténtalo otra vez.");
+      } finally {
+        c.disconnect();
+      }
+    }
+    throw new IOException("GitHub redirigió demasiadas veces.");
+  }
+
+  /** Lists a directory through the Git Trees API, which is not capped at 1,000 entries. */
+  private JSONArray bigDirectory(String repo, String branch, String dir) throws Exception {
+    String ref = dir.isEmpty() ? branch : branch + ":" + dir;
+    JSONObject tree =
+        (JSONObject)
+            github("/repos/" + repo + "/git/trees/" + enc(ref), "GET", null, token, 24 * 1024 * 1024);
+    JSONArray entries = tree.getJSONArray("tree"), out = new JSONArray();
+    for (int i = 0; i < entries.length() && i < 3000; i++) {
+      JSONObject e = entries.getJSONObject(i);
+      String name = e.getString("path");
+      out.put(
+          new JSONObject()
+              .put("name", name)
+              .put("path", dir.isEmpty() ? name : dir + "/" + name)
+              .put("type", e.getString("type").equals("tree") ? "dir" : "file")
+              .put("size", e.optLong("size")));
+    }
+    if (entries.length() > 3000)
+      out.put(
+          new JSONObject()
+              .put("name", "… y " + (entries.length() - 3000) + " elementos más. Usa Buscar.")
+              .put("type", "note"));
+    return out;
   }
 
   private static String enc(String s) throws Exception {
@@ -833,9 +939,31 @@ public class MainActivity extends Activity {
                   event("notice", "Token eliminado");
                   break;
                 case "repos":
-                  event(
-                      "repos", github("/user/repos?per_page=100&sort=updated", "GET", null, token));
-                  break;
+                  {
+                    JSONArray all = new JSONArray();
+                    for (int page = 1; page <= 10; page++) {
+                      JSONArray part =
+                          (JSONArray)
+                              github(
+                                  "/user/repos?per_page=100&sort=updated&page="
+                                      + page
+                                      + "&affiliation=owner,collaborator,organization_member",
+                                  "GET",
+                                  null,
+                                  token);
+                      for (int i = 0; i < part.length(); i++) {
+                        JSONObject r = part.getJSONObject(i);
+                        all.put(
+                            new JSONObject()
+                                .put("full_name", r.getString("full_name"))
+                                .put("default_branch", r.optString("default_branch", "main"))
+                                .put("private", r.optBoolean("private")));
+                      }
+                      if (part.length() < 100) break;
+                    }
+                    event("repos", all);
+                    break;
+                  }
                 case "read":
                   {
                     String r = repo(p.getString("repo")), f = path(p.optString("path"));
@@ -863,6 +991,13 @@ public class MainActivity extends Activity {
                         throw new IOException("No se pueden editar archivos binarios.");
                       ob.put("text", text);
                     }
+                    if (result instanceof JSONArray && ((JSONArray) result).length() >= 1000) {
+                      try {
+                        result = bigDirectory(r, p.getString("branch"), p.optString("path"));
+                      } catch (IOException ignored) {
+                        // Keep the truncated listing rather than failing the whole request.
+                      }
+                    }
                     event(
                         "file",
                         new JSONObject()
@@ -870,6 +1005,72 @@ public class MainActivity extends Activity {
                             .put("path", p.optString("path"))
                             .put("branch", p.getString("branch"))
                             .put("result", result));
+                    break;
+                  }
+                case "find":
+                  {
+                    String r = repo(p.getString("repo")), q = p.getString("query").trim();
+                    if (q.length() < 2) throw new IOException("Escribe al menos 2 letras.");
+                    JSONObject t;
+                    try {
+                      t =
+                          (JSONObject)
+                              github(
+                                  "/repos/" + r + "/git/trees/" + enc(p.getString("branch")) + "?recursive=1",
+                                  "GET",
+                                  null,
+                                  token,
+                                  24 * 1024 * 1024);
+                    } catch (IOException e) {
+                      if ("Archivo demasiado grande".equals(e.getMessage()))
+                        throw new IOException(
+                            "El repositorio es demasiado grande para buscar por nombre. Usa Buscar"
+                                + " en el código o abre carpetas.");
+                      throw e;
+                    }
+                    String lower = q.toLowerCase(Locale.ROOT);
+                    JSONArray tree = t.getJSONArray("tree"), out = new JSONArray();
+                    for (int i = 0; i < tree.length() && out.length() < 200; i++) {
+                      JSONObject e = tree.getJSONObject(i);
+                      if (e.optString("type").equals("blob")
+                          && e.getString("path").toLowerCase(Locale.ROOT).contains(lower))
+                        out.put(
+                            new JSONObject()
+                                .put("path", e.getString("path"))
+                                .put("size", e.optLong("size")));
+                    }
+                    event(
+                        "found",
+                        new JSONObject()
+                            .put("repo", r)
+                            .put("query", q)
+                            .put("mode", "name")
+                            .put("results", out)
+                            .put("truncated", t.optBoolean("truncated")));
+                    break;
+                  }
+                case "search":
+                  {
+                    String r = repo(p.getString("repo")), q = p.getString("query").trim();
+                    if (q.length() < 2) throw new IOException("Escribe al menos 2 letras.");
+                    JSONObject t =
+                        (JSONObject)
+                            github(
+                                "/search/code?per_page=40&q=" + enc(q) + "+repo:" + r,
+                                "GET",
+                                null,
+                                token);
+                    JSONArray items = t.getJSONArray("items"), out = new JSONArray();
+                    for (int i = 0; i < items.length(); i++)
+                      out.put(new JSONObject().put("path", items.getJSONObject(i).getString("path")));
+                    event(
+                        "found",
+                        new JSONObject()
+                            .put("repo", r)
+                            .put("query", q)
+                            .put("mode", "code")
+                            .put("results", out)
+                            .put("truncated", t.optBoolean("incomplete_results")));
                     break;
                   }
                 case "write":
@@ -909,6 +1110,8 @@ public class MainActivity extends Activity {
                   || action.equals("disconnect")
                   || action.equals("repos")
                   || action.equals("read")
+                  || action.equals("find")
+                  || action.equals("search")
                   || action.equals("write")) {
                 try {
                   event(

@@ -498,6 +498,19 @@ with sync_playwright() as p:
     assert not im.evaluate('document.getElementById("imgModel").disabled')
     assert not ierrors,ierrors
 
+    # Arial everywhere, and large-repository search through the GitHub bridge.
+    assert 'Arial' in im.evaluate('getComputedStyle(document.body).fontFamily')
+    assert 'Arial' in im.evaluate('getComputedStyle(document.getElementById("prompt")).fontFamily')
+    im.evaluate('()=>{const o=document.createElement("option");o.value="a/b";o.textContent="a/b";document.getElementById("repoSelect").append(o);document.getElementById("repoSelect").value="a/b";document.getElementById("repoQuery").value="main";repoSearch("find");repoSearch("search");}')
+    sc=im.evaluate('calls.filter(c=>c[0]==="find"||c[0]==="search").map(c=>[c[0],c[1].repo,c[1].query])')
+    assert sc==[['find','a/b','main'],['search','a/b','main']],sc
+    im.evaluate('receive("found",{repo:"a/b",query:"main",mode:"name",results:[{path:"src/main.c",size:2048}],truncated:true})')
+    t=im.locator('#directory').text_content()
+    assert 'src/main.c' in t and '2 KB' in t and 'parciales' in t,t
+    im.evaluate('receive("file",{repo:"a/b",path:"",branch:"main",result:[{name:"x",path:"x",type:"file"},{name:"… y 5 elementos más. Usa Buscar.",type:"note"}]})')
+    assert 'elementos más' in im.locator('#directory').text_content() and im.locator('#directory button').count()==1
+    assert not ierrors,ierrors
+
     # GitHub onboarding is an actual app action, available before loading a model.
     git=browser.new_page(viewport={'width':390,'height':844})
     git.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};')
