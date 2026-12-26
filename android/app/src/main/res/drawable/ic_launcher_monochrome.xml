@@ -1,3 +1,1 @@
-<inset xmlns:android="http://schemas.android.com/apk/res/android" android:inset="4dp">
-    <bitmap android:src="@drawable/auren_artwork" android:gravity="fill" android:filter="true" android:tint="#FFFFFF" />
-</inset>
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android" android:src="@drawable/auren_mono" android:gravity="fill" android:filter="true" />
