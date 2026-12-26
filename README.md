@@ -1,4 +1,4 @@
-# Auren · Android 2.13.1
+# Auren · Android 2.13.2
 
 Auren es el nuevo nombre de AI Local. Mantiene `com.ailocal.app`, la firma de actualización, los modelos descargados, el historial y los ajustes. Su icono conserva el diseño elegido: tres formas curvas en coral, naranja y dorado, centradas sobre fondo espresso. Incluye recursos adaptativos y una variante monocroma para iconos temáticos y notificaciones.
 
@@ -6,9 +6,9 @@ Asistente Android con inferencia **dentro de la aplicación**, sin Termux, Pytho
 
 ## Instalar
 
-**[Descargar Auren-2.13.1.apk directamente](https://github.com/JohanCarrion1/AI-Local/releases/download/v2.13.1/Auren-2.13.1.apk)**
+**[Descargar Auren-2.13.2.apk directamente](https://github.com/JohanCarrion1/AI-Local/releases/download/v2.13.2/Auren-2.13.2.apk)**
 
-Abre ese archivo `.apk` en un teléfono **Android 8+ de 64 bits (ARM64)** e instálalo sobre la versión anterior. No hace falta descomprimirlo. Android debe identificarlo como **Auren 2.13.1**.
+Abre ese archivo `.apk` en un teléfono **Android 8+ de 64 bits (ARM64)** e instálalo sobre la versión anterior. No hace falta descomprimirlo. Android debe identificarlo como **Auren 2.13.2**.
 
 El antiguo `ai-local-hub-package.zip` era el proyecto Python de escritorio y no se instala en Android; ya no forma parte del repositorio.
 
@@ -225,3 +225,7 @@ La página **Imágenes** crea imágenes sin internet con stable-diffusion.cpp (c
 ## Icono nuevo (2.13.1)
 
 El icono de la app es ahora el nudo de cintas en degradado naranja y magenta, con versión monocroma para iconos temáticos y para la notificación.
+
+### Ajuste del icono (2.13.2)
+
+El logo ya no queda pegado a los bordes: se muestra la imagen original completa, con sus márgenes, dentro del área visible del icono adaptativo (también en la versión monocroma y en la notificación).
