@@ -83,7 +83,7 @@ public class NativeChatTest {
     evaluate(
         "newConversation();document.getElementById('prompt').value='Puedes estar conectado a git"
             + " hub? Necesito que me edites un código';document.getElementById('send').click()");
-    assertEquals("true", evaluate("!running && !!document.querySelector('.github-setup')"));
+    await("!running && !!document.querySelector('.github-setup')", 30);
     evaluate("document.querySelector('.github-setup').click()");
     assertEquals(
         "true",

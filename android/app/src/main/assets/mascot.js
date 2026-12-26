@@ -10,6 +10,7 @@
     pointerAt = 0,
     typingUntil = 0,
     thinking = false,
+    lastFrame = 0,
     raf = 0;
 
   const SVG = `
@@ -103,6 +104,12 @@
 
   function frame(now) {
     raf = 0;
+    const gap = now - lastFrame;
+    if (gap < 30) {
+      if (bots.size && !document.hidden) raf = requestAnimationFrame(frame);
+      return;
+    }
+    lastFrame = now;
     for (const b of bots) {
       if (!b.root.isConnected) {
         bots.delete(b);
@@ -121,7 +128,7 @@
   }
 
   function step(b, now) {
-    const dt = 0.016;
+    const dt = 0.033;
     b.t += dt;
     const happy = now < b.happyUntil;
     const typing = now < typingUntil;
