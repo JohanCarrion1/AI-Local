@@ -1398,3 +1398,40 @@ dialog.settings-dialog .dialog-heading {
 }
 #githubGroup .card { margin: 10px 0; }
 #githubGroup select, #githubGroup input { width: 100%; }
+
+/* Mascota de Code */
+.bot {
+  color: var(--accent-text);
+  line-height: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+.bot svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.bot-hero {
+  display: flex;
+  justify-content: center;
+  margin: 0 auto 6px;
+}
+.bot-dock {
+  display: none;
+  justify-content: flex-end;
+  padding: 0 6px 2px;
+  height: 0;
+  position: relative;
+  pointer-events: none;
+}
+.bot-dock.show {
+  display: flex;
+}
+.bot-dock .bot {
+  position: absolute;
+  right: 8px;
+  bottom: 0;
+  pointer-events: auto;
+}

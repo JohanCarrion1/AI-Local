@@ -758,11 +758,17 @@ function renderChat(streamOnly = false) {
   );
   if (!messages.length && !answer && operationKind !== "chat" && !chatFailure) {
     const welcome = el("div", "welcome");
-    const mark = el("div", "brand-mark");
-    const brand = el("img", "");
-    brand.src = "auren-mark.png";
-    brand.alt = "";
-    mark.append(brand);
+    let mark;
+    if (chatSection() === "code" && window.AurenBot) {
+      mark = el("div", "bot-hero");
+      mark.append(window.AurenBot.create(150));
+    } else {
+      mark = el("div", "brand-mark");
+      const brand = el("img", "");
+      brand.src = "auren-mark.png";
+      brand.alt = "";
+      mark.append(brand);
+    }
     welcome.append(
       mark,
       el(

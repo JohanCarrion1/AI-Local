@@ -58,7 +58,7 @@ with sync_playwright() as p:
     settings(page)
     page.locator('#displayName').fill('<img src=x onerror=alert(1)>')
     assert page.locator('#messages h1 img').count() == 0
-    assert page.locator('.brand-mark img').get_attribute('src')=='auren-mark.png'
+    assert page.locator('.bot-hero .bot svg').count()==1 and not page.locator('.brand-mark').count()
     page.locator('#displayName').fill('Johan')
     page.get_by_role('button', name='Violeta', exact=True).click()
     page.select_option('#themeMode', 'light')
@@ -636,6 +636,20 @@ with sync_playwright() as p:
     assert not vision.evaluate('attachment'), 'A photo from another conversation must not be attached'
     assert not vision.locator('.message-photo img').count()
     assert not errors, errors
+
+    # Mascota de Code: aparece en la bienvenida de Code y se mueve; Chat conserva el logo.
+    bot=browser.new_page(viewport={'width':360,'height':760})
+    bot.add_init_script("localStorage.setItem('auren.section','code');window.Native={command:()=>{}};")
+    bot.goto('http://127.0.0.1:8765')
+    bot.locator('.bot-hero .bot svg').wait_for()
+    first=bot.locator('.bot-hero .b-dot').get_attribute('cx')
+    bot.mouse.move(300,100);bot.wait_for_timeout(400)
+    second=bot.locator('.bot-hero .b-dot').get_attribute('cx')
+    assert first!=second,'La mascota debe animarse'
+    assert bot.locator('.bot-hero .b-eyes').get_attribute('transform')!='translate(0 0)'
+    bot.evaluate("setSection('chat')");bot.wait_for_timeout(200)
+    assert not bot.locator('.bot-hero').count() and bot.locator('.brand-mark').count()
+    bot.close()
 
     # Upgrade migration from the 2.2 single-chat store preserves the original messages.
     legacy=browser.new_page(viewport={'width':360,'height':760})
