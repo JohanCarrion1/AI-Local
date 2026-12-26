@@ -1,3 +1,6 @@
+/* Tipografía de toda la app: Arial (Android la sustituye por su equivalente métrico). */
+:root { --font: Arial, "Liberation Sans", Helvetica, sans-serif; }
+body, button, input, select, textarea { font-family: var(--font); }
 :root {
   color-scheme: dark;
   --bg: #1a1816;
@@ -20,10 +23,7 @@
   --tk-p: #c4a1ff;
   --code-bg: #13121b;
   --code-head: #1d1b2a;
-  font-family:
-    system-ui,
-    -apple-system,
-    sans-serif;
+  font-family: var(--font);
 }
 :root[data-mode="light"] {
   color-scheme: light;
@@ -295,7 +295,7 @@ h3 {
   font-size: 20px;
 }
 .welcome h1 {
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font);
   font-size: clamp(21px, 5.4vw, 26px);
   line-height: 1.2;
   font-weight: 400;
@@ -528,12 +528,12 @@ h3 {
   padding: 4px 4px 18px 12px;
 }
 .wordmark {
-  font-family: Georgia, serif;
+  font-family: var(--font);
   font-size: 27px;
   letter-spacing: -1px;
 }
 .brand-dot {
-  font-family: system-ui, sans-serif;
+  font-family: var(--font);
   font-size: 17px;
   color: var(--accent-text);
   margin-left: 8px;
@@ -1284,12 +1284,12 @@ input[type="checkbox"] {
   overflow-wrap: anywhere;
 }
 .bubble.assistant .message-text.md {
-  font-family: Georgia, "Iowan Old Style", "Noto Serif", serif;
+  font-family: var(--font);
 }
 .md > :first-child { margin-top: 0; }
 .md > :last-child { margin-bottom: 0; }
 .md-p { margin: 0 0 12px; }
-.md-h { margin: 20px 0 8px; line-height: 1.3; font-family: system-ui, -apple-system, sans-serif; font-weight: 650; letter-spacing: -0.01em; }
+.md-h { margin: 20px 0 8px; line-height: 1.3; font-family: var(--font); font-weight: 650; letter-spacing: -0.01em; }
 .md-h1 { font-size: 21px; }
 .md-h2 { font-size: 18.5px; }
 .md-h3 { font-size: 16.5px; color: var(--accent-text); }
@@ -1310,11 +1310,11 @@ input[type="checkbox"] {
 .md-link { color: #6cb6ff; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 :root[data-mode="light"] .md-link { color: #1565c0; }
 .md-tablewrap { overflow-x: auto; margin: 0 0 14px; border: 1px solid var(--line); border-radius: 12px; }
-.md-table { border-collapse: collapse; width: 100%; font: 13.5px/1.5 system-ui, sans-serif; }
+.md-table { border-collapse: collapse; width: 100%; font: 13.5px/1.5 Arial, "Liberation Sans", Helvetica, sans-serif; }
 .md-table th { background: var(--accent-soft); text-align: left; font-weight: 650; }
 .md-table th, .md-table td { padding: 8px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .md-table tr:last-child td { border-bottom: 0; }
-.md-codeblock { margin: 4px 0 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--code-bg); overflow: hidden; font-family: system-ui, sans-serif; }
+.md-codeblock { margin: 4px 0 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--code-bg); overflow: hidden; font-family: var(--font); }
 .md-codehead { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 6px 14px; background: var(--code-head); border-bottom: 1px solid var(--line); }
 .md-lang { font: 600 11px ui-monospace, Menlo, monospace; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent-text); }
 .md-copy { border: 0; background: transparent; color: var(--muted); font-size: 12px; padding: 4px 10px; border-radius: 8px; }
@@ -1339,7 +1339,7 @@ input[type="checkbox"] {
 .chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 10px; font-size: 12px; background: var(--accent-soft); color: var(--accent-text); border-radius: 999px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chip.folder { background: rgba(108, 182, 255, .14); color: #6cb6ff; }
 .chip-x { border: 0; background: transparent; color: inherit; font-size: 15px; line-height: 1; padding: 0 2px; }
-.md-tool { margin: 6px 0 12px; border: 1px solid var(--line); border-left: 3px solid var(--tk-f); border-radius: 10px; background: var(--surface); font-family: system-ui, sans-serif; }
+.md-tool { margin: 6px 0 12px; border: 1px solid var(--line); border-left: 3px solid var(--tk-f); border-radius: 10px; background: var(--surface); font-family: var(--font); }
 .md-toolhead { display: flex; gap: 8px; align-items: baseline; padding: 8px 12px; font-size: 13px; flex-wrap: wrap; }
 .md-toolhead code { color: var(--tk-f); font: 12.5px ui-monospace, Menlo, monospace; overflow-wrap: anywhere; }
 .md-tooldetail summary { padding: 6px 12px; font-size: 12px; color: var(--muted); cursor: pointer; }
@@ -1373,3 +1373,28 @@ input[type="checkbox"] {
 .img-gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .img-gallery img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; cursor: pointer; }
 #imgDownloadBox { margin: 8px 0; }
+
+/* Ajustes a pantalla completa */
+dialog.settings-dialog {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: calc(18px + env(safe-area-inset-top, 0px)) 18px calc(28px + env(safe-area-inset-bottom, 0px));
+  background: var(--bg, var(--surface));
+}
+dialog.settings-dialog .dialog-heading {
+  position: sticky;
+  top: calc(-18px - env(safe-area-inset-top, 0px));
+  z-index: 2;
+  margin: -18px -18px 16px;
+  padding: calc(14px + env(safe-area-inset-top, 0px)) 18px 12px;
+  background: var(--bg, var(--surface));
+  border-bottom: 1px solid var(--line);
+}
+#githubGroup .card { margin: 10px 0; }
+#githubGroup select, #githubGroup input { width: 100%; }

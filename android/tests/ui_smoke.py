@@ -12,9 +12,16 @@ threading.Thread(target=server.serve_forever, daemon=True).start()
 models = json.loads((root / 'models.json').read_text())
 state = dict(models=models, installed=['qwen05', 'qwen7', 'smol'], ram=7.2, available=3, budget=2.7, reserve=.3, storage=99, connected=False, active='qwen7', activeContext=1024, device='Samsung SM-A366E', lowMemory=False, pressure=False, source='ActivityManager + /proc/meminfo', usage=[])
 
-def navigate(page, destination):
+def navigate(page, destination, literal=False):
+    if page.evaluate('document.getElementById("settings").open'):
+        page.locator('#closeSettings').click()
+    if destination == 'github':
+        settings(page)
+        return
+    if destination == 'chat' and not literal:
+        destination = page.evaluate('chatSection()')
     page.locator('#menuToggle').click()
-    page.locator(f'#drawer [data-page="{destination}"]').click()
+    page.locator(f'#drawer [data-page="{destination}"], #drawer [data-section="{destination}"]').click()
 
 def settings(page):
     page.locator('#menuToggle').click()
@@ -28,7 +35,7 @@ with sync_playwright() as p:
     page = browser.new_page(viewport={'width':390,'height':844}, device_scale_factor=1)
     errors=[]
     page.on('pageerror', lambda e: errors.append(str(e)))
-    page.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};')
+    page.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};try{localStorage.getItem("auren.section")||localStorage.setItem("auren.section","code")}catch(e){}')
     page.goto('http://127.0.0.1:8765')
     assert page.locator('#chat').is_visible() and not page.locator('#library').is_visible()
     assert not page.locator('#chatHint').is_visible()
@@ -43,7 +50,7 @@ with sync_playwright() as p:
     page.locator('#menuToggle').click()
     assert page.locator('#menuToggle').get_attribute('aria-expanded') == 'true'
     assert page.evaluate('document.getElementById("app").inert')
-    assert page.locator('#drawer [data-page]').count() == 4
+    assert page.locator('#drawer [data-page], #drawer [data-section]').count() == 4
     page.keyboard.press('Escape')
     assert not page.locator('#drawer').is_visible()
     assert page.locator('#menuToggle').get_attribute('aria-expanded') == 'false'
@@ -74,7 +81,7 @@ with sync_playwright() as p:
     assert page.evaluate('prefs.accent') == '#123abc'
     page.get_by_role('button', name='Naranja', exact=True).click()
     page.select_option('#themeMode','dark')
-    page.select_option('#defaultModel','qwen7')
+    page.select_option('#defaultModelCode','qwen7');assert page.evaluate('prefs.defaultModels.code')=='qwen7'
     page.select_option('#contextTokens','2048')
     page.select_option('#responseTokens','1024')
     page.locator('#instructions').fill('Responde en español, con ejemplos claros.')
@@ -100,7 +107,7 @@ with sync_playwright() as p:
     page.locator('#send').click()
     call=page.evaluate('calls.at(-1)')
     assert call[0]=='chat' and call[1]['maxTokens']==1024
-    assert call[1]['messages'][0]['content']=='Responde en español, con ejemplos claros.'
+    assert call[1]['messages'][0]['content'].endswith('Responde en español, con ejemplos claros.') and call[1]['messages'][0]['content'].startswith('Modo Code')
     assert page.locator('#messages img').count()==0
     assert page.locator('#newChat').is_disabled()
     deliver(page, 'Primera respuesta guardada.')
@@ -214,7 +221,7 @@ with sync_playwright() as p:
 
     # Worker ordering, long-prefill feedback and recoverable empty responses.
     recovery=browser.new_page(viewport={'width':390,'height':844})
-    recovery.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};')
+    recovery.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};try{localStorage.getItem("auren.section")||localStorage.setItem("auren.section","code")}catch(e){}')
     recovery.goto('http://127.0.0.1:8765')
     recovery.evaluate('(s)=>receive("state",s)',state)
     recovery.locator('#prompt').fill('Hola que tal')
@@ -263,7 +270,7 @@ with sync_playwright() as p:
 
     # Activity/WebView reload attaches to the real native job instead of declaring interruption.
     bg=browser.new_page(viewport={'width':390,'height':844})
-    bg.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};')
+    bg.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};try{localStorage.getItem("auren.section")||localStorage.setItem("auren.section","code")}catch(e){}')
     bg.goto('http://127.0.0.1:8765');bg.evaluate('(s)=>receive("state",s)',state)
     bg.locator('#prompt').fill('Sigue trabajando cuando cambie de app');bg.locator('#send').click()
     req=bg.evaluate('calls.at(-1)[1]')
@@ -295,7 +302,7 @@ with sync_playwright() as p:
 
     # Limited answers are distinguished from Android interruption and can be continued.
     limited=browser.new_page(viewport={'width':390,'height':844})
-    limited.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};')
+    limited.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};try{localStorage.getItem("auren.section")||localStorage.setItem("auren.section","code")}catch(e){}')
     limited.goto('http://127.0.0.1:8765');limited.evaluate('(s)=>receive("state",s)',state)
     limited.locator('#prompt').fill('Escribe un programa completo');limited.locator('#send').click()
     limited.evaluate('continuationRounds=3')  # automatic continuation already exhausted
@@ -317,7 +324,7 @@ with sync_playwright() as p:
 
     # Cut answers continue by themselves and are merged into one message with whole code blocks.
     auto=browser.new_page(viewport={'width':390,'height':844})
-    auto.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};')
+    auto.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};try{localStorage.getItem("auren.section")||localStorage.setItem("auren.section","code")}catch(e){}')
     auto.goto('http://127.0.0.1:8765');auto.evaluate('(s)=>receive("state",s)',state)
     auto.locator('#prompt').fill('Haz un programa');auto.locator('#send').click()
     auto.evaluate('receive("metrics",{finishReason:"length",context:2048,tps:1,stopped:false})')
@@ -341,7 +348,7 @@ with sync_playwright() as p:
 
     # Reasoning stays hidden (collapsed) and the composer has no focus rectangle.
     think=browser.new_page(viewport={'width':390,'height':844})
-    think.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};')
+    think.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};try{localStorage.getItem("auren.section")||localStorage.setItem("auren.section","code")}catch(e){}')
     think.goto('http://127.0.0.1:8765');think.evaluate('(s)=>receive("state",s)',state)
     think.locator('#prompt').focus()
     assert think.evaluate('getComputedStyle(document.getElementById("prompt")).borderTopWidth')=='0px'
@@ -358,7 +365,7 @@ with sync_playwright() as p:
 
     # The thinking switch is sent to the engine.
     sw=browser.new_page(viewport={'width':390,'height':844})
-    sw.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};')
+    sw.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};try{localStorage.getItem("auren.section")||localStorage.setItem("auren.section","code")}catch(e){}')
     sw.goto('http://127.0.0.1:8765');sw.evaluate('(s)=>receive("state",s)',state)
     assert sw.evaluate('prefs.thinking')==False
     sw.evaluate('()=>{$("thinking").checked=true;$("thinking").onchange()}')
@@ -368,7 +375,7 @@ with sync_playwright() as p:
 
     # Any model can hand over real files: each code block becomes a saveable file with its extension.
     files=browser.new_page(viewport={'width':390,'height':844})
-    files.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};')
+    files.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};try{localStorage.getItem("auren.section")||localStorage.setItem("auren.section","code")}catch(e){}')
     files.goto('http://127.0.0.1:8765');files.evaluate('(s)=>receive("state",s)',state)
     reply='Aqui tienes `admin_store.py`:\n\n```python\nclass A:\n    pass\nprint(1)\n```\n\nY la web:\n\n```html\n<!DOCTYPE html>\n<h1>Hola</h1>\n<p>x</p>\n```\n\n```bash\npip install x\n```\n'
     got=files.evaluate('(t)=>codeFiles(t).map(f=>[f.name,f.mime])',reply)
@@ -383,7 +390,7 @@ with sync_playwright() as p:
 
     # Rich Markdown: no raw symbols, coloured code, tables, special tokens removed, never HTML injection.
     md=browser.new_page(viewport={'width':390,'height':844})
-    md.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};')
+    md.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};try{localStorage.getItem("auren.section")||localStorage.setItem("auren.section","code")}catch(e){}')
     md.goto('http://127.0.0.1:8765');md.evaluate('(s)=>receive("state",s)',state)
     md.locator('#prompt').fill('hola');md.locator('#send').click()
     deliver(md,'<|im_start|>assistant\n### Titulo\n\n> cita **fuerte**\n\n---\n\n- uno\n  - sub\n\n| A | B |\n|---|:-:|\n| 1 | 2 |\n\n```python\ndef f(x):\n    return "a"  # c\n```\n[doc](https://a.com) <img src=x onerror=window.pwn=1><|im_end|>')
@@ -399,7 +406,7 @@ with sync_playwright() as p:
 
     # Attachments of any text file: chip, content reaches the model, then clears.
     att=browser.new_page(viewport={'width':390,'height':844})
-    att.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};')
+    att.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};try{localStorage.getItem("auren.section")||localStorage.setItem("auren.section","code")}catch(e){}')
     att.goto('http://127.0.0.1:8765');att.evaluate('(s)=>receive("state",s)',state)
     att.locator('#attach').click();att.get_by_text('Archivo',exact=True).click()
     sid=att.evaluate('current.id')
@@ -414,7 +421,7 @@ with sync_playwright() as p:
 
     # Folder tools: model block -> approval -> native fs call -> result fed back automatically.
     ag=browser.new_page(viewport={'width':390,'height':844})
-    ag.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};')
+    ag.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};try{localStorage.getItem("auren.section")||localStorage.setItem("auren.section","code")}catch(e){}')
     ag.goto('http://127.0.0.1:8765');ag.evaluate('(s)=>receive("state",s)',state)
     ag.evaluate('receive("folder",{name:"Proyectos"})')
     assert 'Proyectos' in ag.locator('#fileChips').inner_text()
@@ -437,7 +444,7 @@ with sync_playwright() as p:
 
     # Edit / regenerate keep both versions and navigation switches between them.
     br=browser.new_page(viewport={'width':390,'height':844})
-    br.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};')
+    br.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};try{localStorage.getItem("auren.section")||localStorage.setItem("auren.section","code")}catch(e){}')
     br.goto('http://127.0.0.1:8765');br.evaluate('(s)=>receive("state",s)',state)
     br.locator('#prompt').fill('Pregunta uno');br.locator('#send').click()
     br.evaluate('receive("metrics",{finishReason:"stop",context:2048,tps:9.5,generatedTokens:12,stopped:false})')
@@ -467,7 +474,7 @@ with sync_playwright() as p:
 
     # Image generation page: catalog split, download, generate, result, gallery, RAM warning.
     im=browser.new_page(viewport={'width':390,'height':844})
-    im.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};')
+    im.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};try{localStorage.getItem("auren.section")||localStorage.setItem("auren.section","code")}catch(e){}')
     import base64;png=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==')
     im.route('http://127.0.0.1:8765/gen/*',lambda r:r.fulfill(status=200,content_type='image/png',body=png))
     ierrors=[];im.on('pageerror',lambda e:ierrors.append(str(e)))
@@ -498,16 +505,62 @@ with sync_playwright() as p:
     assert not im.evaluate('document.getElementById("imgModel").disabled')
     assert not ierrors,ierrors
 
+    # Arial everywhere, and large-repository search through the GitHub bridge.
+    assert 'Arial' in im.evaluate('getComputedStyle(document.body).fontFamily')
+    assert 'Arial' in im.evaluate('getComputedStyle(document.getElementById("prompt")).fontFamily')
+    im.evaluate('()=>{const o=document.createElement("option");o.value="a/b";o.textContent="a/b";document.getElementById("repoSelect").append(o);document.getElementById("repoSelect").value="a/b";document.getElementById("repoQuery").value="main";repoSearch("find");repoSearch("search");}')
+    sc=im.evaluate('calls.filter(c=>c[0]==="find"||c[0]==="search").map(c=>[c[0],c[1].repo,c[1].query])')
+    assert sc==[['find','a/b','main'],['search','a/b','main']],sc
+    im.evaluate('receive("found",{repo:"a/b",query:"main",mode:"name",results:[{path:"src/main.c",size:2048}],truncated:true})')
+    t=im.locator('#directory').text_content()
+    assert 'src/main.c' in t and '2 KB' in t and 'parciales' in t,t
+    im.evaluate('receive("file",{repo:"a/b",path:"",branch:"main",result:[{name:"x",path:"x",type:"file"},{name:"… y 5 elementos más. Usa Buscar.",type:"note"}]})')
+    assert 'elementos más' in im.locator('#directory').text_content() and im.locator('#directory button').count()==1
+    assert not ierrors,ierrors
+
+    # Chat / Code / Imágenes: separate history and separate model lists per section.
+    chat_id=next(m['id'] for m in models if m['kind']=='chat')
+    code_names=sorted(m['name'] for m in models if m['id'] in ('qwen05','qwen7'))
+    sx=browser.new_page(viewport={'width':390,'height':844})
+    sx.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};localStorage.setItem("auren.section","chat");')
+    sx.goto('http://127.0.0.1:8765')
+    sst={**state,'installed':['qwen05','qwen7','smol',chat_id],'active':chat_id,'activeContext':2048}
+    sx.evaluate('(s)=>receive("state",s)',sst)
+    sx.locator('#prompt').fill('pregunta de chat');sx.locator('#send').click()
+    assert sx.evaluate('calls.some(c=>c[0]==="chat")')
+    deliver(sx,'respuesta de chat')
+    sx.locator('#modelSwitch').click()
+    chat_names=sx.locator('#installedModels .installed-model strong').all_inner_texts()
+    assert chat_names and not any('Coder' in n for n in chat_names),chat_names
+    sx.locator('#closePicker').click()
+    navigate(sx,'code')
+    assert sx.evaluate('section')=='code' and sx.evaluate('current.section')=='code' and sx.evaluate('messages.length')==0
+    assert sx.locator('#activeModel').inner_text()=='Auren Code'
+    sx.locator('#menuToggle').click()
+    assert 'pregunta de chat' not in sx.locator('#chatHistory').inner_text()
+    sx.keyboard.press('Escape')
+    sx.locator('#modelSwitch').click()
+    names=sorted(sx.locator('#installedModels .installed-model strong').all_inner_texts())
+    assert names==code_names,names
+    sx.locator('#closePicker').click()
+    sx.locator('#prompt').fill('hola');sx.locator('#send').click()
+    assert sx.locator('#modelPicker').is_visible()
+    assert not sx.evaluate('calls.filter(c=>c[0]==="chat").length>1')
+    sx.locator('#closePicker').click()
+    navigate(sx,'chat',True)
+    assert sx.evaluate('section')=='chat' and 'pregunta de chat' in sx.evaluate('JSON.stringify(messages)')
+    assert sx.evaluate('localStorage.getItem("auren.section")')=='chat'
+
     # GitHub onboarding is an actual app action, available before loading a model.
     git=browser.new_page(viewport={'width':390,'height':844})
-    git.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};')
+    git.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};try{localStorage.getItem("auren.section")||localStorage.setItem("auren.section","code")}catch(e){}')
     git.goto('http://127.0.0.1:8765');git.evaluate('(s)=>receive("state",s)',unloaded)
     git.locator('#prompt').fill('Conéctate a GitHub; necesito que edites un código.')
     git.locator('#send').click()
     assert git.locator('.github-setup').inner_text()=='Conectar GitHub'
     assert not git.evaluate('calls.some(c=>c[0]==="chat" || c[0]==="load")')
     git.locator('.github-setup').click()
-    assert git.locator('#github').is_visible() and git.locator('#token').evaluate('e=>document.activeElement===e')
+    assert git.locator('#settings').is_visible() and git.locator('#githubGroup').is_visible() and git.locator('#token').evaluate('e=>document.activeElement===e')
     git.locator('#createToken').click();assert git.evaluate('calls.at(-1)[0]')=='tokenHelp'
     # A PAT accidentally pasted into chat is moved to the private field, never stored or sent to inference.
     secret='github_pat_'+'x'*50
@@ -540,7 +593,7 @@ with sync_playwright() as p:
 
     # Photos are prepared before sending, previewed, session-owned and identified at JNI boundary.
     vision=browser.new_page(viewport={'width':390,'height':844})
-    vision.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};')
+    vision.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};localStorage.setItem("auren.section","chat");')
     vision.goto('http://127.0.0.1:8765')
     vision_state={**state,'active':'smol','activeContext':2048}
     vision.evaluate('(s)=>receive("state",s)',vision_state)

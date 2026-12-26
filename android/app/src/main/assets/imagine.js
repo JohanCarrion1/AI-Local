@@ -182,6 +182,7 @@ function imagineJob(job) {
     });
     writeGallery(list);
     renderGallery();
+    renderHistory();
   } else {
     setImgBusy(false);
     toast(job.error || "La generación se interrumpió.", true);
@@ -247,7 +248,45 @@ page = function (id) {
     renderImagine();
     renderGallery();
   }
+  renderHistory();
 };
+
+// En la sección Imágenes el historial del menú es la galería de imágenes.
+const chatRenderHistory = renderHistory;
+renderHistory = function () {
+  if (section !== "imagine") return chatRenderHistory();
+  const root = $("chatHistory"),
+    query = $("historySearch").value.trim().toLocaleLowerCase("es");
+  root.replaceChildren();
+  const items = readGallery().filter((g) =>
+    (g.prompt || "").toLocaleLowerCase("es").includes(query),
+  );
+  for (const item of items) {
+    const b = el("button", "history-item");
+    b.append(el("span", "history-icon", "▣"), el("span", "", item.prompt || "Imagen"));
+    b.onclick = () => {
+      closeDrawer();
+      showImage(item.file);
+      $("imgPrompt").value = item.prompt || "";
+      imgLast = { prompt: item.prompt, model: item.model, seed: item.seed };
+    };
+    root.append(b);
+  }
+  if (!items.length)
+    root.append(el("small", "history-empty", "Aún no hay imágenes."));
+};
+$("historySearch").oninput = () => renderHistory();
+function newImageSession() {
+  $("imgPrompt").value = "";
+  $("imgSeed").value = "";
+  $("imgResult").classList.add("hidden");
+  closeDrawer();
+  page("imagine");
+}
+for (const id of ["newChat", "drawerNewChat"]) {
+  const chatNew = $(id).onclick;
+  $(id).onclick = (e) => (section === "imagine" ? newImageSession() : chatNew(e));
+}
 const imgReceive = window.receive;
 window.receive = (type, data) => {
   imgReceive(type, data);

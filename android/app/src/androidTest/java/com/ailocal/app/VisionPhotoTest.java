@@ -112,7 +112,7 @@ public class VisionPhotoTest {
     await("typeof window.receive==='function'", 30);
     evaluate("Native.command('state','{}')");
     await("state.installed.includes('smol')", 30);
-    evaluate("page('chat');newConversation();beginLoad(state.models.find(m=>m.id==='smol'))");
+    evaluate("setSection('chat');newConversation();beginLoad(state.models.find(m=>m.id==='smol'))");
     await("!running && state.active==='smol'", 120);
     Uri red = photo(Color.RED), blue = photo(Color.BLUE);
     Intents.init();

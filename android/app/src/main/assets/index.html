@@ -183,79 +183,6 @@
           <div class="sectionhead"><h2>Galería</h2><span id="imgCount"></span></div>
           <div id="imgGallery" class="img-gallery"></div>
         </section>
-        <section id="github" class="page content-page hidden">
-          <div class="page-heading">
-            <span class="eyebrow">TU ESPACIO DE TRABAJO</span>
-            <h1>Conectar a GitHub</h1>
-            <p>Lee, edita y guarda cambios en tus repositorios.</p>
-          </div>
-          <div class="card">
-            <span class="badge">GITHUB</span>
-            <h2>Tu código, a un paso</h2>
-            <p>
-              Usa un token de acceso de alcance limitado con permisos de
-              Contents: lectura y escritura en los repositorios que elijas.
-            </p>
-            <label for="token">Token de acceso personal</label
-            ><input
-              id="token"
-              type="password"
-              placeholder="github_pat_…"
-              autocomplete="off"
-            />
-            <div class="row">
-              <button id="connect" class="primary">Conectar cuenta</button
-              ><button id="disconnect" class="quiet">Desconectar</button>
-            </div>
-            <button id="createToken" class="quiet">
-              Crear un token en GitHub ↗
-            </button>
-            <small id="connection"
-              >El token se cifra con Android Keystore. Nunca se envía al
-              modelo.</small
-            >
-          </div>
-          <div id="repoArea" class="hidden">
-            <div class="sectionhead">
-              <h2>Espacio de trabajo</h2>
-              <button id="repos" class="quiet">Actualizar</button>
-            </div>
-            <label for="repoSelect">Repositorio</label
-            ><select id="repoSelect">
-              <option value="">Selecciona un repositorio</option></select
-            ><label for="branch">Rama</label
-            ><input id="branch" value="main" /><label for="filepath"
-              >Ruta del archivo</label
-            ><input id="filepath" placeholder="README.md" /><button
-              id="read"
-              class="secondary"
-            >
-              Abrir archivo o carpeta
-            </button>
-            <div id="directory"></div>
-            <div id="editorArea" class="hidden">
-              <label for="editor">Contenido del archivo</label
-              ><textarea
-                id="editor"
-                class="editor"
-                spellcheck="false"
-                rows="14"
-              ></textarea
-              ><button id="askFile" class="secondary">
-                Usar archivo en el chat</button
-              ><label for="commit">Mensaje del commit</label
-              ><input id="commit" placeholder="Describe el cambio" /><button
-                id="save"
-                class="primary"
-              >
-                Revisar y guardar en GitHub ↗</button
-              ><small
-                >Si hay cambios en el servidor, debes recargar el archivo antes
-                de guardar.</small
-              >
-            </div>
-          </div>
-        </section>
       </main>
     </div>
     <button
@@ -278,21 +205,16 @@
         </button>
       </div>
       <nav aria-label="Navegación principal">
-        <button data-page="chat" class="current">
-          <svg viewBox="0 0 24 24"><path d="M4 4h16v12H9l-5 4Z" /></svg>Chat
-          predeterminado</button
-        ><button data-page="github">
-          <svg viewBox="0 0 24 24">
-            <path d="m8 6-6 6 6 6M16 6l6 6-6 6M14 3l-4 18" /></svg
-          >Conectar a GitHub</button
-        ><button data-page="imagine">
-          <svg viewBox="0 0 24 24">
-            <path d="M4 5h16v14H4ZM4 16l5-5 4 4 3-3 4 4M9 9h.01" /></svg
-          >Imágenes
-        </button
+        <button data-section="chat" class="current">
+          <svg viewBox="0 0 24 24"><path d="M4 4h16v12H9l-5 4Z" /></svg>Chat</button
+        ><button data-section="code">
+          <svg viewBox="0 0 24 24"><path d="m8 6-6 6 6 6M16 6l6 6-6 6M14 3l-4 18" /></svg
+          >Code</button
+        ><button data-section="imagine">
+          <svg viewBox="0 0 24 24"><path d="M4 5h16v14H4ZM4 16l5-5 4 4 3-3 4 4M9 9h.01" /></svg
+          >Imágenes</button
         ><button data-page="library">
-          <svg viewBox="0 0 24 24">
-            <path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5" /></svg
+          <svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5" /></svg
           >Descargar modelos
         </button>
       </nav>
@@ -444,10 +366,13 @@
         </fieldset>
       </section>
       <section class="settings-group">
-        <h3>Chat predeterminado</h3>
-        <label for="defaultModel">Modelo preferido</label
+        <h3>Modelos por sección</h3>
+        <label for="defaultModel">Modelo preferido · Chat</label
         ><select id="defaultModel">
           <option value="">Elegir al conversar</option></select
+        ><label for="defaultModelCode">Modelo preferido · Code</label
+        ><select id="defaultModelCode">
+          <option value="">Elegir al programar</option></select
         ><label class="switch-row"
           ><span
             >Cargarlo al abrir la app<small
@@ -603,9 +528,89 @@
           Eliminar todo el historial
         </button>
       </section>
+      <section class="settings-group" id="githubGroup">
+        <h3>GitHub</h3>
+        <p class="muted">Conecta tu cuenta con un token para leer, buscar y editar tus repositorios, también los grandes. Necesita Internet.</p>
+          <div class="card">
+            <span class="badge">GITHUB</span>
+            <h2>Tu código, a un paso</h2>
+            <p>
+              Usa un token de acceso de alcance limitado con permisos de
+              Contents: lectura y escritura en los repositorios que elijas.
+            </p>
+            <label for="token">Token de acceso personal</label
+            ><input
+              id="token"
+              type="password"
+              placeholder="github_pat_…"
+              autocomplete="off"
+            />
+            <div class="row">
+              <button id="connect" class="primary">Conectar cuenta</button
+              ><button id="disconnect" class="quiet">Desconectar</button>
+            </div>
+            <button id="createToken" class="quiet">
+              Crear un token en GitHub ↗
+            </button>
+            <small id="connection"
+              >El token se cifra con Android Keystore. Nunca se envía al
+              modelo.</small
+            >
+          </div>
+          <div id="repoArea" class="hidden">
+            <div class="sectionhead">
+              <h2>Espacio de trabajo</h2>
+              <button id="repos" class="quiet">Actualizar</button>
+            </div>
+            <label for="repoSelect">Repositorio</label
+            ><select id="repoSelect">
+              <option value="">Selecciona un repositorio</option></select
+            ><label for="branch">Rama</label
+            ><input id="branch" value="main" /><label for="filepath"
+              >Ruta del archivo</label
+            ><input id="filepath" placeholder="README.md" /><button
+              id="read"
+              class="secondary"
+            >
+              Abrir archivo o carpeta
+            </button>
+            <label for="repoQuery">Buscar en el repositorio</label>
+            <input id="repoQuery" placeholder="nombre de archivo o texto del código" />
+            <div class="row">
+              <button id="repoFind" class="quiet">Por nombre de archivo</button>
+              <button id="repoSearch" class="quiet">Dentro del código</button>
+            </div>
+            <small class="composer-note">
+              Funciona con repositorios grandes. La búsqueda en el código solo
+              mira la rama principal y archivos de hasta 384 KB.
+            </small>
+            <div id="directory"></div>
+            <div id="editorArea" class="hidden">
+              <label for="editor">Contenido del archivo</label
+              ><textarea
+                id="editor"
+                class="editor"
+                spellcheck="false"
+                rows="14"
+              ></textarea
+              ><button id="askFile" class="secondary">
+                Usar archivo en el chat</button
+              ><label for="commit">Mensaje del commit</label
+              ><input id="commit" placeholder="Describe el cambio" /><button
+                id="save"
+                class="primary"
+              >
+                Revisar y guardar en GitHub ↗</button
+              ><small
+                >Si hay cambios en el servidor, debes recargar el archivo antes
+                de guardar.</small
+              >
+            </div>
+          </div>
+      </section>
       <small id="settingsStatus" role="status"
         >Los ajustes se guardan en este teléfono.</small
-      ><small class="version">Auren · 2.12.0</small>
+      ><small class="version">Auren · 2.13.2</small>
     </dialog>
     <dialog
       id="modelPicker"
@@ -640,6 +645,7 @@
     <script src="agent.js"></script>
     <script src="app.js"></script>
     <script src="branches.js"></script>
+    <script src="sections.js"></script>
     <script src="imagine.js"></script>
   </body>
 </html>
