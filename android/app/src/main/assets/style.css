@@ -1373,3 +1373,28 @@ input[type="checkbox"] {
 .img-gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .img-gallery img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; cursor: pointer; }
 #imgDownloadBox { margin: 8px 0; }
+
+/* Ajustes a pantalla completa */
+dialog.settings-dialog {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: calc(18px + env(safe-area-inset-top, 0px)) 18px calc(28px + env(safe-area-inset-bottom, 0px));
+  background: var(--bg, var(--surface));
+}
+dialog.settings-dialog .dialog-heading {
+  position: sticky;
+  top: calc(-18px - env(safe-area-inset-top, 0px));
+  z-index: 2;
+  margin: -18px -18px 16px;
+  padding: calc(14px + env(safe-area-inset-top, 0px)) 18px 12px;
+  background: var(--bg, var(--surface));
+  border-bottom: 1px solid var(--line);
+}
+#githubGroup .card { margin: 10px 0; }
+#githubGroup select, #githubGroup input { width: 100%; }

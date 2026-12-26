@@ -88,9 +88,9 @@ public class NativeChatTest {
     assertEquals(
         "true",
         evaluate(
-            "!document.getElementById('github').classList.contains('hidden') &&"
+            "document.getElementById('settings').open &&"
                 + " document.activeElement.id==='token'"));
-    evaluate("page('chat');newConversation()");
+    evaluate("setSection('code');newConversation()");
     evaluate(
         "prefs.autoLoad=false;prefs.response=256;document.getElementById('responseTokens').value='256';"
             + "prefs.context=1024;document.getElementById('contextTokens').value='1024';"

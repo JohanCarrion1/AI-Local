@@ -46,6 +46,34 @@ prefs.name = String(prefs.name || "").slice(0, 40);
 prefs.instructions = String(
   prefs.instructions || defaultPrefs.instructions,
 ).slice(0, 4000);
+const SECTIONS = ["chat", "code", "imagine"];
+let section = "chat",
+  lastChatSection = "chat";
+try {
+  const saved = localStorage.getItem("auren.section");
+  if (SECTIONS.includes(saved)) section = saved;
+  const savedChat = localStorage.getItem("auren.chatSection");
+  if (savedChat === "code") lastChatSection = "code";
+  if (section === "code") lastChatSection = "code";
+} catch (_) {}
+function chatSection() {
+  return section === "imagine" ? lastChatSection : section;
+}
+// Chat uses chat, reasoning and vision models; Code uses code models only.
+function modelAllowed(model, sec = chatSection()) {
+  return !!model && model.kind !== "image" && (sec === "code") === (model.kind === "code");
+}
+function modelsForSection(sec = chatSection()) {
+  return state.models.filter((m) => modelAllowed(m, sec));
+}
+function prefModel(sec = chatSection()) {
+  return (prefs.defaultModels || {})[sec] || "";
+}
+function activeAllowed() {
+  return modelAllowed(state.models.find((m) => m.id === state.active));
+}
+if (!prefs.defaultModels)
+  prefs.defaultModels = { chat: prefs.defaultModel || "", code: "" };
 let store = readJSON("conversations.v1", { currentId: "", sessions: [] });
 if (!Array.isArray(store.sessions)) store = { currentId: "", sessions: [] };
 store.sessions = store.sessions
@@ -81,14 +109,23 @@ function blankSession() {
   return {
     id: makeId(),
     title: "Nuevo chat",
+    section: chatSection(),
     modelId: "",
     messages: [],
     updatedAt: Date.now(),
   };
 }
 if (!store.sessions.length) store.sessions.push(blankSession());
+const inSection = (s) => (s.section || "chat") === chatSection();
 let current =
-  store.sessions.find((s) => s.id === store.currentId) || store.sessions[0];
+  store.sessions.find((s) => s.id === store.currentId && inSection(s)) ||
+  store.sessions
+    .filter(inSection)
+    .sort((x, y) => y.updatedAt - x.updatedAt)[0];
+if (!current) {
+  current = blankSession();
+  store.sessions.push(current);
+}
 store.currentId = current.id;
 let messages = current.messages,
   conversationModel = current.modelId || "";
@@ -163,7 +200,16 @@ function persist() {
   renderHistory();
 }
 function page(id) {
-  if (!["chat", "library", "github", "imagine"].includes(id)) return;
+  if (!["chat", "library", "imagine"].includes(id)) return;
+  if (id === "chat" && section === "imagine") section = lastChatSection;
+  if (id === "imagine") section = "imagine";
+  if (id !== "library") {
+    lastChatSection = chatSection();
+    try {
+      localStorage.setItem("auren.section", section);
+      localStorage.setItem("auren.chatSection", lastChatSection);
+    } catch (_) {}
+  }
   currentPage = id;
   closeDrawer();
   if ($("settings").open) $("settings").close();
@@ -174,6 +220,14 @@ function page(id) {
   document
     .querySelectorAll("[data-page]")
     .forEach((b) => b.classList.toggle("current", b.dataset.page === id));
+  document
+    .querySelectorAll("[data-section]")
+    .forEach((b) =>
+      b.classList.toggle(
+        "current",
+        id !== "library" && b.dataset.section === section,
+      ),
+    );
   $("app").dataset.page = id;
   updateHeader();
   if (id === "chat") renderChat();
@@ -203,10 +257,37 @@ document.querySelectorAll("[data-page]").forEach(
   (b) =>
     (b.onclick = () => {
       page(b.dataset.page);
-      if (b.dataset.page === "chat" && !state.active && prefs.defaultModel)
-        loadDefault();
     }),
 );
+function setSection(sec) {
+  if (!SECTIONS.includes(sec)) return;
+  if (running && sec !== section)
+    return toast("Espera a que termine la respuesta actual.");
+  if (sec === "imagine") {
+    page("imagine");
+    renderHistory();
+    return;
+  }
+  section = sec;
+  lastChatSection = sec;
+  if (!inSection(current)) {
+    const mine = store.sessions
+      .filter(inSection)
+      .sort((x, y) => y.updatedAt - x.updatedAt);
+    if (mine.length) switchSession(mine[0].id);
+    else newConversation();
+  } else page("chat");
+  renderHistory();
+  if (!running && !activeAllowed()) {
+    const preferred = state.models.find(
+      (m) => m.id === prefModel() && state.installed.includes(m.id),
+    );
+    if (preferred) beginLoad(preferred);
+  }
+}
+document
+  .querySelectorAll("[data-section]")
+  .forEach((b) => (b.onclick = () => setSection(b.dataset.section)));
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && drawerOpen) {
     event.preventDefault();
@@ -238,8 +319,12 @@ window.handleBack = () => {
     closeDrawer();
     return true;
   }
+  if (currentPage === "imagine") {
+    setSection("chat");
+    return true;
+  }
   if (currentPage !== "chat") {
-    page("chat");
+    page(section === "imagine" ? "imagine" : "chat");
     return true;
   }
   return false;
@@ -251,7 +336,9 @@ function renderHistory() {
   const items = store.sessions
     .slice()
     .sort((a, b) => b.updatedAt - a.updatedAt)
-    .filter((s) => s.title.toLocaleLowerCase("es").includes(query));
+    .filter(
+      (s) => inSection(s) && s.title.toLocaleLowerCase("es").includes(query),
+    );
   for (const session of items) {
     const b = el(
       "button",
@@ -290,7 +377,7 @@ function newConversation() {
   persist();
   resumeAfterLoad = false;
   current = blankSession();
-  current.modelId = state.active || prefs.defaultModel || "";
+  current.modelId = (activeAllowed() && state.active) || prefModel() || "";
   store.sessions.push(current);
   messages = current.messages;
   conversationModel = current.modelId;
@@ -308,18 +395,17 @@ $("newChat").onclick = newConversation;
 $("drawerNewChat").onclick = newConversation;
 function updateHeader() {
   const m = state.models.find((m) => m.id === (loadingModelId || state.active));
+  const usable = modelAllowed(m) ? m : null;
   $("activeModel").textContent =
     currentPage === "chat"
-      ? m?.name || "Auren"
+      ? usable?.name || (chatSection() === "code" ? "Auren Code" : "Auren")
       : currentPage === "library"
         ? "Modelos"
-        : currentPage === "imagine"
-          ? "Imágenes"
-          : "GitHub";
+        : "Imágenes";
   $("modelState").textContent =
     operationKind === "load"
       ? operationStatus || "Cargando…"
-      : state.active
+      : usable
         ? "En tu dispositivo ⌄"
         : "Elegir modelo ⌄";
 }
@@ -342,9 +428,12 @@ function beginLoad(model) {
   page("chat");
 }
 function loadDefault() {
-  const model = [current.modelId, prefs.defaultModel]
+  const model = [current.modelId, prefModel()]
     .map((id) =>
-      state.models.find((m) => m.id === id && state.installed.includes(m.id)),
+      state.models.find(
+        (m) =>
+          m.id === id && state.installed.includes(m.id) && modelAllowed(m),
+      ),
     )
     .find(Boolean);
   if (model) beginLoad(model);
@@ -364,7 +453,9 @@ $("browseModels").onclick = () => page("library");
 function renderPicker() {
   const root = $("installedModels");
   root.replaceChildren();
-  const installed = state.models.filter((m) => state.installed.includes(m.id));
+  const installed = modelsForSection().filter((m) =>
+    state.installed.includes(m.id),
+  );
   for (const m of installed) {
     const b = el("button", "installed-model");
     b.append(
@@ -386,25 +477,39 @@ function renderPicker() {
       el(
         "p",
         "muted",
-        "Descarga un modelo para empezar a conversar en tu teléfono.",
+        chatSection() === "code"
+          ? "Descarga un modelo de código para programar en tu teléfono."
+          : "Descarga un modelo para empezar a conversar en tu teléfono.",
       ),
     );
 }
 function renderDefaultOptions() {
-  const select = $("defaultModel");
-  const signature = state.installed.join("|");
-  if (select.dataset.signature === signature) return;
-  select.dataset.signature = signature;
-  select.replaceChildren();
-  const empty = el("option", "", "Elegir al conversar");
-  empty.value = "";
-  select.append(empty);
-  for (const m of state.models.filter((m) => state.installed.includes(m.id))) {
-    const opt = el("option", "", m.name);
-    opt.value = m.id;
-    select.append(opt);
+  const signature = state.installed.join("|") + "|" + state.models.length;
+  for (const [id, sec] of [
+    ["defaultModel", "chat"],
+    ["defaultModelCode", "code"],
+  ]) {
+    const select = $(id);
+    if (select.dataset.signature !== signature) {
+      select.dataset.signature = signature;
+      select.replaceChildren();
+      const empty = el(
+        "option",
+        "",
+        sec === "code" ? "Elegir al programar" : "Elegir al conversar",
+      );
+      empty.value = "";
+      select.append(empty);
+      for (const m of modelsForSection(sec).filter((m) =>
+        state.installed.includes(m.id),
+      )) {
+        const opt = el("option", "", m.name);
+        opt.value = m.id;
+        select.append(opt);
+      }
+    }
+    select.value = prefModel(sec);
   }
-  select.value = prefs.defaultModel;
 }
 const githubTokenPattern =
   /github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}/g;
@@ -426,7 +531,8 @@ function sameWorkspace(a, b) {
   );
 }
 function openGitHubSetup(workspace = null) {
-  page("github");
+  if (!$("settings").open) openSettings();
+  $("githubGroup").scrollIntoView({ block: "start" });
   if (!state.connected) $("token").focus();
   else if (workspace) {
     $("branch").value = workspace.branch;
@@ -590,7 +696,7 @@ let continuationRounds = 0,
   autoContinue = false;
 function continueAnswer(auto = false) {
   if (running) return;
-  if (!state.active) return openPicker();
+  if (!state.active || !activeAllowed()) return openPicker();
   const last = messages.at(-1);
   const tail = last?.role === "assistant" ? last.content.slice(-200) : "";
   continuationRounds = auto === true ? continuationRounds + 1 : 0;
@@ -662,13 +768,23 @@ function renderChat(streamOnly = false) {
       el(
         "h1",
         "",
-        prefs.name
-          ? "¿En qué te ayudo, " + prefs.name + "?"
-          : "¿Qué quieres crear hoy?",
+        chatSection() === "code"
+          ? prefs.name
+            ? "¿Qué programamos hoy, " + prefs.name + "?"
+            : "¿Qué programamos hoy?"
+          : prefs.name
+            ? "¿En qué te ayudo, " + prefs.name + "?"
+            : "¿Qué quieres crear hoy?",
       ),
-      el("p", "", "Tus ideas, en tu teléfono."),
+      el(
+        "p",
+        "",
+        chatSection() === "code"
+          ? "Código, depuración y proyectos, en tu teléfono."
+          : "Tus ideas, en tu teléfono.",
+      ),
     );
-    if (!state.active) {
+    if (!state.active || !activeAllowed()) {
       const pick = el("button", "welcome-pick", "Elegir modelo");
       pick.onclick = openPicker;
       welcome.append(pick);
@@ -820,7 +936,7 @@ function renderChat(streamOnly = false) {
               "La respuesta sustituirá el contenido del editor. Revísalo antes de guardar.",
               () => {
                 $("editor").value = blocks.length ? blocks[0][1] : m.content;
-                page("github");
+                openGitHubSetup();
               },
             );
           };
@@ -947,9 +1063,13 @@ $("send").onclick = () => {
     renderChat();
     return;
   }
-  if (!state.active) {
+  if (!state.active || !activeAllowed()) {
     openPicker();
-    return toast("Elige un modelo para enviar tu mensaje.");
+    return toast(
+      chatSection() === "code"
+        ? "Elige un modelo de código para enviar tu mensaje."
+        : "Elige un modelo para enviar tu mensaje.",
+    );
   }
   const m = state.models.find((m) => m.id === state.active);
   if (attachment && !m?.vision)
@@ -1007,7 +1127,12 @@ function startChat() {
     messages: [
       {
         role: "system",
-        content: (prefs.instructions || defaultPrefs.instructions) + folderPrompt(),
+        content:
+          (chatSection() === "code"
+            ? "Modo Code: eres un ingeniero de software senior. Entrega código completo y funcional en bloques con el lenguaje indicado, explica las decisiones en pocas líneas y pregunta solo lo imprescindible. "
+            : "") +
+          (prefs.instructions || defaultPrefs.instructions) +
+          folderPrompt(),
       },
       ...messages
         .filter((m) => !m.githubRequest)
@@ -1661,7 +1786,7 @@ window.receive = (type, data) => {
       }
       if (!autoLoadAttempted) {
         autoLoadAttempted = true;
-        if (prefs.autoLoad && prefs.defaultModel && !state.active && !running)
+        if (prefs.autoLoad && prefModel() && !activeAllowed() && !running)
           loadDefault();
       }
       renderChat();
@@ -1746,9 +1871,14 @@ window.receive = (type, data) => {
       break;
     case "loaded":
       conversationModel = data;
-      if (!prefs.defaultModel) {
-        prefs.defaultModel = data;
-        savePrefs();
+      {
+        const sec = state.models.find((m) => m.id === data)?.kind === "code" ? "code" : "chat";
+        prefs.defaultModels = prefs.defaultModels || { chat: "", code: "" };
+        if (!prefs.defaultModels[sec]) {
+          prefs.defaultModels[sec] = data;
+          if (sec === "chat") prefs.defaultModel = data;
+          savePrefs();
+        }
       }
       loadingModelId = "";
       chatFailure = null;
@@ -2155,7 +2285,6 @@ function openSettings() {
     prefs.responseStyle === "detailed" ? "detailed" : "direct";
   $("imageTokens").value = String(prefs.imageTokens === 512 ? 512 : 256);
   renderDefaultOptions();
-  $("defaultModel").value = prefs.defaultModel;
   $("settings").showModal();
 }
 $("profileButton").onclick = openSettings;
@@ -2191,6 +2320,14 @@ $("customAccent").oninput = () => {
 };
 $("defaultModel").onchange = () => {
   prefs.defaultModel = $("defaultModel").value;
+  prefs.defaultModels = { ...prefs.defaultModels, chat: prefs.defaultModel };
+  savePrefs();
+};
+$("defaultModelCode").onchange = () => {
+  prefs.defaultModels = {
+    ...prefs.defaultModels,
+    code: $("defaultModelCode").value,
+  };
   savePrefs();
 };
 $("autoLoad").onchange = () => {

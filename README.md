@@ -1,4 +1,4 @@
-# Auren · Android 2.12.2
+# Auren · Android 2.13.0
 
 Auren es el nuevo nombre de AI Local. Mantiene `com.ailocal.app`, la firma de actualización, los modelos descargados, el historial y los ajustes. Su icono conserva el diseño elegido: tres formas curvas en coral, naranja y dorado, centradas sobre fondo espresso. Incluye recursos adaptativos y una variante monocroma para iconos temáticos y notificaciones.
 
@@ -6,9 +6,9 @@ Asistente Android con inferencia **dentro de la aplicación**, sin Termux, Pytho
 
 ## Instalar
 
-**[Descargar Auren-2.12.2.apk directamente](https://github.com/JohanCarrion1/AI-Local/releases/download/v2.12.2/Auren-2.12.2.apk)**
+**[Descargar Auren-2.13.0.apk directamente](https://github.com/JohanCarrion1/AI-Local/releases/download/v2.13.0/Auren-2.13.0.apk)**
 
-Abre ese archivo `.apk` en un teléfono **Android 8+ de 64 bits (ARM64)** e instálalo sobre la versión anterior. No hace falta descomprimirlo. Android debe identificarlo como **Auren 2.12.2**.
+Abre ese archivo `.apk` en un teléfono **Android 8+ de 64 bits (ARM64)** e instálalo sobre la versión anterior. No hace falta descomprimirlo. Android debe identificarlo como **Auren 2.13.0**.
 
 El antiguo `ai-local-hub-package.zip` era el proyecto Python de escritorio y no se instala en Android; ya no forma parte del repositorio.
 
@@ -215,3 +215,9 @@ La página **Imágenes** crea imágenes sin internet con stable-diffusion.cpp (c
 - **Muchos repositorios**: la lista se pagina (hasta 1000 repositorios, incluidos los de organizaciones y colaboraciones).
 - **Carpetas enormes**: si una carpeta supera los 1000 archivos que devuelve la API de contenidos, se lista con la API de árboles de Git (hasta 3000 entradas).
 - **Búsqueda**: *Por nombre de archivo* recorre el árbol completo del repositorio y *Dentro del código* usa la búsqueda de código de GitHub (solo rama principal y archivos de hasta 384 KB). Los archivos de más de 512 KB se pueden buscar y consultar, pero no editar desde el teléfono.
+
+## Secciones Chat, Code e Imágenes y ajustes a pantalla completa (2.13.0)
+
+- **Tres secciones en el menú**: *Chat*, *Code* e *Imágenes*, más *Descargar modelos*. Cada sección tiene su propio historial de conversaciones (en Imágenes, la galería) y sus propios modelos: Chat usa los modelos de conversación, razonamiento y visión; Code usa solo los modelos de código y añade un prompt de ingeniero de software; Imágenes usa los modelos de difusión. El selector de modelo y el «Modelo preferido» se configuran por sección.
+- **Perfil → GitHub**: la conexión con GitHub (token, repositorios, búsqueda y edición) ya no es una página del menú: está en *Personalización y ajustes*, que ahora se abre **a pantalla completa** en lugar de una ventana flotante.
+- Los chats anteriores se conservan y aparecen en la sección Chat.
