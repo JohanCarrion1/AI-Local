@@ -187,7 +187,7 @@ public class NativeChatTest {
         && service.snapshot().getBoolean("busy")
         && System.nanoTime() < liveDeadline) Thread.sleep(50);
     assertTrue(
-        "Tokens must advance without a visible WebView",
+        "Tokens must advance without a visible WebView: " + service.snapshot(),
         service.snapshot().getJSONObject("job").optString("answer").length() >= 20);
     assertTrue("The test must reattach while generation is active", service.isBusy());
     InstrumentationRegistry.getInstrumentation().getTargetContext().startActivity(reopen);
