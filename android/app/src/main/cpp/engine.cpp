@@ -6,6 +6,7 @@
 #include <vector>
 #include <stdexcept>
 #include <cstdio>
+#include <cstring>
 #include <fstream>
 #include <algorithm>
 #include "ggml-backend.h"
@@ -226,6 +227,10 @@ extern "C" JNIEXPORT void JNICALL Java_com_ailocal_app_Engine_generateImage(JNIE
             && llama_memory_seq_rm(llama_get_memory(ctx),0,vision_past,-1)) {
             reused_image=true; auto base=vision_base.size(); int prefix=vision_past;
             if(!decode_text(formatted.data()+base,n-base,false,prefix)) return;
+            reused_tokens=prefix;
+            vision_base.assign(formatted.data(),n);
+            vision_past=past;
+            output_limit=std::min(output_limit,std::max(1,context_size-(int)past-1));
             prompt_ms=elapsed(image_started);
         } else {
         clear_cache(); progress.emit("vision",0,0);
@@ -367,20 +372,58 @@ extern "C" JNIEXPORT void JNICALL Java_com_ailocal_app_Engine_clearCache(JNIEnv 
     clear_cache();
 }
 
-// Persist the processed prompt prefix so a reloaded model resumes a conversation without
-// re-reading it from zero. Text-only, and never after a context shift (KV is no longer exact).
+// llama.cpp stores a caller-owned array alongside the KV state. For multimodal
+// prompts the array carries a tagged descriptor instead of text token IDs.
+// It is never used as decoder input. Only the exact matching prefix can be reused.
+static constexpr llama_token visual_tag = -202614;
+static constexpr size_t max_visual_bytes = 256 * 1024;
+static constexpr size_t header_words = 6;
+static size_t visual_words(size_t bytes) {
+    return header_words + (bytes + sizeof(llama_token)-1)/sizeof(llama_token);
+}
+
 extern "C" JNIEXPORT jint JNICALL Java_com_ailocal_app_Engine_saveCache(JNIEnv * e,jclass,jstring path) {
-    if(!ctx || vision || prompt_cache.empty() || vision_past>0 || context_shifts) return 0;
+    if(!ctx || vision || context_shifts) return 0;
     std::string p=str(e,path);
-    if(!llama_state_save_file(ctx,p.c_str(),prompt_cache.data(),prompt_cache.size())) return 0;
+    if(vision_past>0) {
+        if(vision_base.empty() || vision_base.size()>max_visual_bytes) return 0;
+        std::vector<llama_token> descriptor(visual_words(vision_base.size()));
+        descriptor[0]=visual_tag;
+        descriptor[1]=vision_past;
+        descriptor[2]=vision_budget;
+        descriptor[3]=(llama_token)vision_base.size();
+        static_assert(sizeof(vision_hash)==2*sizeof(llama_token));
+        std::memcpy(descriptor.data()+4,&vision_hash,sizeof(vision_hash));
+        std::memcpy(descriptor.data()+header_words,vision_base.data(),vision_base.size());
+        return llama_state_save_file(ctx,p.c_str(),descriptor.data(),descriptor.size()) ? vision_past : 0;
+    }
+    if(prompt_cache.empty() || !llama_state_save_file(ctx,p.c_str(),prompt_cache.data(),prompt_cache.size())) return 0;
     return (jint)prompt_cache.size();
 }
 extern "C" JNIEXPORT jint JNICALL Java_com_ailocal_app_Engine_loadCache(JNIEnv * e,jclass,jstring path) {
-    if(!ctx || vision || !prompt_cache.empty()) return 0;
+    if(!ctx || vision || vision_past || !prompt_cache.empty()) return 0;
     std::string p=str(e,path);
-    std::vector<llama_token> tokens(llama_n_ctx(ctx)); size_t count=0;
-    if(!llama_state_load_file(ctx,p.c_str(),tokens.data(),tokens.size(),&count) || count==0) { clear_cache(); return 0; }
-    tokens.resize(count); prompt_cache=tokens;
+    const size_t capacity=llama_n_ctx(ctx);
+    std::vector<llama_token> tokens(projector_path.empty() ? capacity :
+        std::max(capacity,visual_words(max_visual_bytes)));
+    size_t count=0;
+    if(!llama_state_load_file(ctx,p.c_str(),tokens.data(),tokens.size(),&count) || !count) {
+        clear_cache(); return 0;
+    }
+    if(tokens[0]==visual_tag) {
+        if(projector_path.empty() || count<header_words || tokens[1]<=0 ||
+           (size_t)tokens[1]>=capacity || tokens[2]!=vision_budget || tokens[3]<=0 ||
+           (size_t)tokens[3]>max_visual_bytes || visual_words(tokens[3])!=count) {
+            clear_cache(); return 0;
+        }
+        vision_past=tokens[1];
+        std::memcpy(&vision_hash,tokens.data()+4,sizeof(vision_hash));
+        vision_base.assign(reinterpret_cast<const char *>(tokens.data()+header_words),tokens[3]);
+        return vision_past;
+    }
+    if(count>capacity) { clear_cache(); return 0; }
+    tokens.resize(count);
+    prompt_cache=std::move(tokens);
     return (jint)count;
 }
 

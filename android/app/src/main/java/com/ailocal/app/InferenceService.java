@@ -566,9 +566,10 @@ public class InferenceService extends Service {
         this::progress);
     active = model.getString("id");
     activeContext = context;
-    activeVision = model.getBoolean("vision");
     weights = files.getJSONObject(0).optString("sha256", active);
-    if (!activeVision) cache.select(request.optString("sessionId"), weights, context, true);
+    if (model.getBoolean("vision"))
+      weights += ":" + files.getJSONObject(1).getString("sha256") + ":" + request.optInt("imageTokens", 256);
+    cache.select(request.optString("sessionId"), weights, context, true);
     engineInfo = new JSONObject(Engine.stats());
     activeImageTokens = request.optInt("imageTokens", 256) == 512 ? 512 : 256;
   }
@@ -639,7 +640,7 @@ public class InferenceService extends Service {
     if (active.isEmpty()) throw new IOException("Carga un modelo para conversar.");
     set("modelName", ModelStore.find(models, active).getString("name"));
     JSONArray history = request.getJSONArray("messages");
-    if (!activeVision) cache.select(request.optString("sessionId"), weights, activeContext, false);
+    cache.select(request.optString("sessionId"), weights, activeContext, false);
     if (history.length() == 0)
       throw new IOException("Inicia una conversación nueva.");
     String[] roles = new String[history.length()], texts = new String[history.length()];
@@ -769,10 +770,9 @@ public class InferenceService extends Service {
         .edit()
         .putString("usage_" + active + "_" + activeContext, metrics.toString())
         .apply();
-    if (!activeVision && !measured.optBoolean("cancelled") && !closing) cache.save();
+    if (!measured.optBoolean("cancelled") && !closing) cache.save();
   }
 
-  private boolean activeVision;
   private ConversationCache cache;
   private String weights;
 

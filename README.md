@@ -269,7 +269,9 @@ Se añaden Qwen3 30B‑A3B, Qwen3‑Coder 30B‑A3B, QwQ 32B, DeepSeek‑R1 Dist
 El mensaje de sistema que construye la app ya no cambia según la pregunta ni arrastra ~170 tokens de texto sobre GitHub en cada chat: la base es fija y corta, y los datos de GitHub solo se añaden (y se mantienen) cuando la conversación trata de GitHub. Así el contexto ya procesado se reutiliza turno tras turno y el modelo deja de inventar «Conectado a GitHub (cuenta: …)».
 
 
-### Reanudación del chat de texto (2.14.4)
+### Reanudación en Chat y Code (2.14.4)
+
+La reanudación se aplica a todos los modelos de conversación, incluidos los de programación y visión. Para las fotos se comprueban los píxeles, el proyector, la configuración visual y el prefijo del mensaje antes de reutilizar el estado.
 
 Al enviar en una conversación cuyo modelo ya no está en RAM, Auren abre el modelo instalado de ese chat y continúa con el mensaje pendiente. El historial se conserva por separado. El motor guarda hasta tres estados recientes en el almacenamiento privado del dispositivo, sin copia de seguridad en la nube. Al borrar la conversación se eliminan sus estados. Si falta espacio, cambia el modelo o se desplaza el contexto durante una respuesta larga, puede ser necesario recalcular parte del historial.
 

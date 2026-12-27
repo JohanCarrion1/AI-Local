@@ -44,13 +44,24 @@ public class VisionRegression {
       throw new AssertionError("Image was not consumed: " + Engine.stats());
   }
 
-  public static void main(String[] args) {
+  public static void main(String[] args) throws Exception {
     if (args.length > 2) Engine.configureBackends(args[2]);
     Engine.load(args[0], args[1], 4, 2048);
     String red =
         ask(new String[] {"system", "user"}, new String[] {SYSTEM, QUESTION}, pixels(0), 1);
     color(red, "red");
     System.out.println("RED_OK " + red + "\n" + Engine.stats());
+    var snapshot = java.nio.file.Files.createTempFile("auren-vision", ".bin");
+    try {
+      int saved = Engine.saveCache(snapshot.toString());
+      if (saved <= 0) throw new AssertionError("Missing visual cache");
+      Engine.unload();
+      Engine.load(args[0], args[1], 4, 2048);
+      if (Engine.loadCache(snapshot.toString()) != saved)
+        throw new AssertionError("Visual cache lost after reload");
+    } finally {
+      java.nio.file.Files.deleteIfExists(snapshot);
+    }
     String again =
         ask(
             new String[] {"system", "user", "assistant", "user"},
