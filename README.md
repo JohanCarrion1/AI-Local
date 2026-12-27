@@ -1,4 +1,4 @@
-# Auren · Android 2.14.3
+# Auren · Android 2.14.4
 
 Auren es el nuevo nombre de AI Local. Mantiene `com.ailocal.app`, la firma de actualización, los modelos descargados, el historial y los ajustes. Su icono conserva el diseño elegido: tres formas curvas en coral, naranja y dorado, centradas sobre fondo espresso. Incluye recursos adaptativos y una variante monocroma para iconos temáticos y notificaciones.
 
@@ -6,9 +6,9 @@ Asistente Android con inferencia **dentro de la aplicación**, sin Termux, Pytho
 
 ## Instalar
 
-**[Descargar Auren-2.14.3.apk directamente](https://github.com/JohanCarrion1/AI-Local/releases/download/v2.14.3/Auren-2.14.3.apk)**
+**[Descargar el APK desde la compilación del PR #18](https://github.com/JohanCarrion1/AI-Local/pull/18/checks)**. En GitHub Actions, abre la ejecución de Android APK Build y descarga el artefacto Auren-2.14.4-Android-APK.
 
-Abre ese archivo `.apk` en un teléfono **Android 8+ de 64 bits (ARM64)** e instálalo sobre la versión anterior. No hace falta descomprimirlo. Android debe identificarlo como **Auren 2.14.3**.
+Extrae el archivo del ZIP y abre el `.apk` en un teléfono **Android 8+ de 64 bits (ARM64)** e instálalo sobre la versión anterior. Android debe identificarlo como **Auren 2.14.4**.
 
 El antiguo `ai-local-hub-package.zip` era el proyecto Python de escritorio y no se instala en Android; ya no forma parte del repositorio.
 
@@ -269,7 +269,7 @@ Se añaden Qwen3 30B‑A3B, Qwen3‑Coder 30B‑A3B, QwQ 32B, DeepSeek‑R1 Dist
 El mensaje de sistema que construye la app ya no cambia según la pregunta ni arrastra ~170 tokens de texto sobre GitHub en cada chat: la base es fija y corta, y los datos de GitHub solo se añaden (y se mantienen) cuando la conversación trata de GitHub. Así el contexto ya procesado se reutiliza turno tras turno y el modelo deja de inventar «Conectado a GitHub (cuenta: …)».
 
 
-### Reanudación del chat de texto
+### Reanudación del chat de texto (2.14.4)
 
 Al enviar en una conversación cuyo modelo ya no está en RAM, Auren abre el modelo instalado de ese chat y continúa con el mensaje pendiente. El historial se conserva por separado. El motor guarda hasta tres estados recientes en el almacenamiento privado del dispositivo, sin copia de seguridad en la nube. Al borrar la conversación se eliminan sus estados. Si falta espacio, cambia el modelo o se desplaza el contexto durante una respuesta larga, puede ser necesario recalcular parte del historial.
 
