@@ -25,17 +25,17 @@ Copy-Item desktop.js bundle/ui
 $index = Get-Content bundle/ui/index.html -Raw -Encoding utf8
 $index.Replace('<script src="markdown.js">','<script src="desktop.js"></script><script src="markdown.js">') | Set-Content bundle/ui/index.html -Encoding utf8
 # Ship the official CPU build and its DLLs. Verify GitHub's SHA before extraction.
-$release = $null
-$asset = $null
-$releases = Invoke-RestMethod 'https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=20'
-foreach ($rel in $releases) {
-  if ($rel.draft) { continue }
-  $candidate = $rel.assets | Where-Object { $_.name -match '(win|windows)-(cpu|avx2)-x64\.zip$' -and $_.digest -like 'sha256:*' } | Select-Object -First 1
-  if ($candidate) { $asset=$candidate; $release=$rel; break }
+$tag = 'b13735'
+$release = [pscustomobject]@{tag_name=$tag}
+$asset = [pscustomobject]@{
+  name="llama-$tag-bin-win-cpu-x64.zip"
+  browser_download_url="https://github.com/ggml-org/llama.cpp/releases/download/$tag/llama-$tag-bin-win-cpu-x64.zip"
+  digest='sha256:00c6c040dd4937e81dd1a0c9960a2e7c26d6b72eb80c0c69d4c42e1f679c21fc'
 }
+try { Invoke-WebRequest $asset.browser_download_url -OutFile cpu.zip }
+catch { Write-Warning "Release unavailable, building from pinned source"; $asset=$null }
 if ($asset) {
   Write-Host "Engine $($asset.name) $($asset.digest)"
-  Invoke-WebRequest $asset.browser_download_url -OutFile cpu.zip
   if ("sha256:$((Get-FileHash cpu.zip).Hash)" -ne $asset.digest) {throw 'Invalid llama.cpp SHA256'}
   Expand-Archive cpu.zip bundle/engine
   Invoke-WebRequest "https://raw.githubusercontent.com/ggml-org/llama.cpp/$($release.tag_name)/LICENSE" -OutFile bundle/engine/LICENSE-llama.cpp.txt
@@ -58,7 +58,9 @@ Compress-Archive -Path bundle/* -DestinationPath bundle.zip -Force
 dotnet publish Nexo.csproj -c Release -r win-x64 --self-contained true -p:Version=$version -o ../dist
 $exe = "$PWD/../dist/Nexo-$version.exe"
 Move-Item ../dist/Nexo.exe $exe -Force
+python ../android/tests/download_fixtures.py "$env:RUNNER_TEMP/fixtures" qwen05
+$env:NEXO_TEST_GGUF = "$env:RUNNER_TEMP/fixtures/qwen05-0.gguf"
 $proc = Start-Process $exe -ArgumentList '--smoke' -PassThru
-if (!$proc.WaitForExit(90000)) { $proc.Kill(); throw 'Desktop smoke test timed out' }
+if (!$proc.WaitForExit(180000)) { $proc.Kill(); throw 'Desktop smoke test timed out' }
 if ($proc.ExitCode -ne 0) { Get-Content "$env:TEMP/nexo-smoke.log" -ErrorAction SilentlyContinue; throw "Desktop smoke test failed $($proc.ExitCode)" }
 Get-FileHash $exe

@@ -96,6 +96,8 @@ public class MainActivity extends Activity {
     super.onCreate(state);
     if (state != null) {
       pickerSessionId = state.getString("pickerSessionId", "");
+      pickerPurpose = state.getString("pickerPurpose", "");
+      pickerLimit = state.getInt("pickerLimit",16000);
       exportContent = state.getString("exportContent");
       exportFormat = state.getString("exportFormat", "");
     }
@@ -1372,6 +1374,8 @@ public class MainActivity extends Activity {
   @Override
   protected void onSaveInstanceState(Bundle out) {
     out.putString("pickerSessionId", pickerSessionId);
+    out.putString("pickerPurpose",pickerPurpose);
+    out.putInt("pickerLimit",pickerLimit);
     out.putString("exportContent", exportContent);
     out.putString("exportFormat", exportFormat);
     super.onSaveInstanceState(out);

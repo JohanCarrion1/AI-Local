@@ -72,7 +72,7 @@ sealed partial class Studio : Form {
                     if(e.Source!="https://nexo.example/index.html") return;
                     var data=JsonNode.Parse(e.WebMessageAsJson)!.AsObject();
                     string op=Val(data,"action"); var p=data["data"]!.AsObject();
-                    try {await Handle(op,p);}
+                    try {await HandleCommand(op,p);}
                     catch(Exception err) {
                         if(op=="chat") {Send("operationError",new{action="chat",message=err.Message});Send("done",false);}
                         else if(op=="serverModels") Send("serverError",err.Message);
@@ -85,11 +85,19 @@ sealed partial class Studio : Form {
                 core.NavigationCompleted+=async (_,e)=>{
                     if(!smoke) return;
                     try {
-                        string ready=await core.ExecuteScriptAsync("typeof receive==='function' && !!document.querySelector('#serverUrl') && typeof deskCall==='function' && typeof Native.command==='function'");
+                        string ready=await core.ExecuteScriptAsync("typeof receive==='function' && !!document.querySelector('#serverUrl') && typeof deskCall==='function' && typeof Native.command==='function' && typeof openPicker==='function' && !!document.querySelector('#serverGroup button')");
                         if(!e.IsSuccess || ready!="true") throw new Exception("No se pudo iniciar la interfaz de escritorio. "+e.WebErrorStatus);
                         using var proc=Process.Start(new ProcessStartInfo(serverExe,"--version"){UseShellExecute=false,CreateNoWindow=true})!;
                         await proc.WaitForExitAsync();
                         if(proc.ExitCode!=0) throw new Exception("llama-server --version failed: "+proc.ExitCode);
+                        string fixture=Environment.GetEnvironmentVariable("NEXO_TEST_GGUF")??"";
+                        if(!File.Exists(fixture))throw new Exception("Missing GGUF fixture");
+                        await StartModel(fixture);
+                        await Chat(new JsonObject{
+                            ["server"]=new JsonObject{["url"]=localOrigin+"/v1",["model"]=Path.GetFileNameWithoutExtension(fixture)},
+                            ["messages"]=new JsonArray(new JsonObject{["role"]="user",["content"]="Reply with the number only: 2+2="}),
+                            ["maxTokens"]=16
+                        });
                         ExitStatus=0;
                     } catch(Exception ex){Program.Error(ex,true);}
                     Close();
@@ -171,7 +179,7 @@ sealed partial class Studio : Form {
         return string.IsNullOrEmpty(raw)?new JsonObject():JsonNode.Parse(raw)!;
     }
 
-    async Task Handle(string op,JsonObject p) {
+    async Task HandleCommand(string op,JsonObject p) {
         switch(op) {
             case "state":State();break;
             case "serverModels": {
@@ -225,15 +233,18 @@ sealed partial class Studio : Form {
         if(generation!=null)return;
         using var picker=new OpenFileDialog{Filter="Modelos GGUF|*.gguf"};
         if(picker.ShowDialog()!=DialogResult.OK)return;
+        await StartModel(picker.FileName);
+    }
+    async Task StartModel(string filename) {
         StopServer();
         int port;
         using(var bind=new TcpListener(IPAddress.Loopback,0)){bind.Start();port=((IPEndPoint)bind.LocalEndpoint).Port;}
         string host="http://127.0.0.1:"+port;
         string key=Guid.NewGuid().ToString("N");
         var info=new ProcessStartInfo(serverExe){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=Path.GetDirectoryName(serverExe)!};
-        foreach(var arg in new[]{"--host","127.0.0.1","--port",port.ToString(),"-m",picker.FileName,"-c","4096","--alias",Path.GetFileNameWithoutExtension(picker.FileName),"--api-key",key})info.ArgumentList.Add(arg);
+        foreach(var arg in new[]{"--host","127.0.0.1","--port",port.ToString(),"-m",filename,"-c","4096","--alias",Path.GetFileNameWithoutExtension(filename),"--api-key",key})info.ArgumentList.Add(arg);
         var child=Process.Start(info)!;server=child;
-        Log("Cargando "+picker.FileName);
+        Log("Cargando "+filename);
         for(int n=0;n<180;n++){
             await Task.Delay(1000);
             if(child!=server)return;
@@ -244,7 +255,7 @@ sealed partial class Studio : Form {
                 using var res=await http.SendAsync(req);
                 if(res.IsSuccessStatusCode) {
                     localOrigin=host;localKey=key;
-                    Send("gguf",new{url=host+"/v1",model=Path.GetFileNameWithoutExtension(picker.FileName)});
+                    Send("gguf",new{url=host+"/v1",model=Path.GetFileNameWithoutExtension(filename)});
                     Log("Modelo listo en "+host);return;
                 }
             }catch(HttpRequestException){}
