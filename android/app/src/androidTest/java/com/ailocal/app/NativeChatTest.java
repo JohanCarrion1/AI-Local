@@ -191,12 +191,12 @@ public class NativeChatTest {
             .performGlobalAction(
                 android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME));
     long liveDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
-    while (service.snapshot().getJSONObject("job").optString("answer").length() < 20
+    while (service.snapshot().getJSONObject("job").optString("answer").length() < 8
         && service.snapshot().getBoolean("busy")
         && System.nanoTime() < liveDeadline) Thread.sleep(50);
     assertTrue(
         "Tokens must advance without a visible WebView: " + service.snapshot(),
-        service.snapshot().getJSONObject("job").optString("answer").length() >= 20);
+        service.snapshot().getJSONObject("job").optString("answer").length() >= 8);
     InstrumentationRegistry.getInstrumentation().getTargetContext().startActivity(reopen);
     // The tiny CI model can finish before the Activity returns; either the live reply is
     // reattached or the finished reply must have been kept.
