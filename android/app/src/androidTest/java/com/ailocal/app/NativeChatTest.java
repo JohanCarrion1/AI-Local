@@ -225,7 +225,10 @@ public class NativeChatTest {
             + " 3+3=';document.getElementById('send').click()");
     await("!running && messages.filter(m=>m.role==='assistant').length === 2", 120);
     assertTrue(
-        "Subsequent turns must reuse the processed prefix",
+        "Subsequent turns must reuse the processed prefix: "
+            + service.snapshot().getJSONObject("job").getJSONObject("metrics")
+            + " "
+            + evaluate("JSON.stringify(messages.map(m=>[m.role,m.content.length]))"),
         service.snapshot().getJSONObject("job").getJSONObject("metrics").getInt("cachedTokens")
             > 20);
     assertFalse(activity().isFinishing());
