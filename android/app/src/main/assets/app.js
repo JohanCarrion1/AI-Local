@@ -1061,6 +1061,18 @@ $("send").onclick = () => {
     );
     return;
   }
+  if (ghWantsRepoList(text) && state.connected) {
+    ghAnswerRepoList(text);
+    return;
+  }
+  if (ghWantsRepoList(text) && !state.connected) {
+    messages.push({ role: "user", content: text, githubRequest: true });
+    persist();
+    $("prompt").value = "";
+    autoSize();
+    renderChat();
+    return;
+  }
   if (wantsGitHubSetup(text) && (!state.connected || !current.workspace)) {
     messages.push({ role: "user", content: text, githubRequest: true });
     persist();
@@ -1138,7 +1150,8 @@ function startChat() {
             ? "Modo Code: eres un ingeniero de software senior. Entrega código completo y funcional en bloques con el lenguaje indicado, explica las decisiones en pocas líneas y pregunta solo lo imprescindible. "
             : "") +
           (prefs.instructions || defaultPrefs.instructions) +
-          folderPrompt(),
+          folderPrompt() +
+          ghPrompt(),
       },
       ...messages
         .filter((m) => !m.githubRequest)
@@ -1754,6 +1767,7 @@ $("unloadModel").onclick = () => {
 };
 
 window.receive = (type, data) => {
+  if (ghObserve(type, data)) return;
   switch (type) {
     case "state": {
       const was = state.connected;
@@ -1912,7 +1926,7 @@ window.receive = (type, data) => {
         if (parts.answer.trim()) {
           const hidden = messages.at(-1)?.hidden ? messages.at(-1) : null,
             before = hidden ? messages.at(-2) : null;
-          if (hidden && before?.role === "assistant") {
+          if (hidden && !hidden.tool && before?.role === "assistant") {
             messages.pop();
             before.content = mergeContinuation(before.content, parts.answer);
             before.finishReason = finishReason;

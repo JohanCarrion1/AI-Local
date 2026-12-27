@@ -1,0 +1,273 @@
+/* GitHub real desde el chat. El modelo pide acciones con bloques ```auren-gh-…```
+   y Auren las ejecuta contra la API de GitHub (con Internet). Nada se inventa:
+   cada resultado vuelve al modelo tal como lo devolvió GitHub. Los cambios
+   (commit, rama, pull request) siempre piden confirmación. */
+"use strict";
+let ghRepoCache = [],
+  ghWait = null,
+  ghRepoAsked = false;
+const ghShas = new Map();
+const GH_READ_LIMIT = 14000;
+
+function ghPrompt() {
+  if (!state.connected) return "";
+  const names = ghRepoCache
+    .slice(0, 40)
+    .map((r) => r.full_name + " (" + (r.default_branch || "main") + ")")
+    .join(", ");
+  return (
+    "\n\nGITHUB CONECTADO" +
+    (state.githubLogin ? " (cuenta: " + state.githubLogin + ")" : "") +
+    ". Tienes acceso REAL a sus repositorios mediante Internet. NUNCA inventes repositorios, archivos ni resultados: solo existe lo que devuelvan estas herramientas. " +
+    "Escribe un bloque por acción y luego DETENTE; el resultado llegará en el siguiente mensaje:\n" +
+    "```auren-gh-repos\n```\n" +
+    "```auren-gh-list propietario/repo ruta @rama\n```\n" +
+    "```auren-gh-read propietario/repo ruta/archivo @rama\n```\n" +
+    "```auren-gh-find propietario/repo parte-del-nombre\n```\n" +
+    "```auren-gh-search propietario/repo texto-en-el-código\n```\n" +
+    "```auren-gh-branch propietario/repo nueva-rama @rama-base\n```\n" +
+    "```auren-gh-write propietario/repo ruta/archivo @rama -- mensaje del commit\n(contenido completo del archivo)\n```\n" +
+    "```auren-gh-pr propietario/repo @rama-origen @rama-destino -- título\n(descripción)\n```\n" +
+    "Reglas: @rama es opcional (por defecto la rama principal). Lee un archivo antes de modificarlo. gh-write sube un commit con el archivo COMPLETO (también crea archivos nuevos) y el usuario lo confirma. Para no tocar la rama principal crea una rama con gh-branch, sube ahí y abre un gh-pr. No afirmes que subiste algo hasta ver el resultado." +
+    (names ? "\nRepositorios del usuario: " + names + "." : "")
+  );
+}
+
+/* ---------- puente con el código nativo ---------- */
+function ghCall(action, payload) {
+  return new Promise((resolve) => {
+    if (ghWait) return resolve({ ok: false, error: "Hay otra acción de GitHub en curso." });
+    const timer = setTimeout(() => {
+      ghWait = null;
+      resolve({ ok: false, error: "GitHub no respondió. Revisa tu conexión a Internet." });
+    }, 120000);
+    ghWait = {
+      action,
+      resolve: (r) => {
+        clearTimeout(timer);
+        ghWait = null;
+        resolve(r);
+      },
+    };
+    command(action, payload);
+  });
+}
+/* Se llama desde receive(): devuelve true si el evento era la respuesta de una herramienta. */
+function ghObserve(type, data) {
+  if (type === "state") {
+    if (data && data.connected && !ghRepoCache.length && !ghRepoAsked) {
+      ghRepoAsked = true;
+      setTimeout(() => command("repos"), 0);
+    }
+    if (data && !data.connected) {
+      ghRepoCache = [];
+      ghRepoAsked = false;
+    }
+  }
+  if (type === "repos" && Array.isArray(data)) ghRepoCache = data;
+  if (!ghWait) return false;
+  const a = ghWait.action;
+  if (type === "githubError" && data && data.action === a) {
+    ghWait.resolve({ ok: false, error: data.message });
+    return true;
+  }
+  const answers = {
+    repos: ["repos"],
+    file: ["read"],
+    found: ["find", "search"],
+    saved: ["write"],
+    ghbranch: ["branch"],
+    ghpr: ["pr"],
+  };
+  if ((answers[type] || []).includes(a)) {
+    ghWait.resolve({ ok: true, data });
+    return true;
+  }
+  return false;
+}
+
+/* ---------- formato de resultados ---------- */
+const kb = (n) => (n ? " · " + Math.max(1, Math.round(n / 1024)) + " KB" : "");
+function ghRepoLines(list) {
+  return list
+    .slice(0, 100)
+    .map((r) => "- " + r.full_name + " · rama " + (r.default_branch || "main") + (r.private ? " · privado" : ""))
+    .join("\n");
+}
+function ghDefaultBranch(repo) {
+  return ghRepoCache.find((r) => r.full_name === repo)?.default_branch || "main";
+}
+function ghParse(op) {
+  const [left, ...rest] = String(op.path || "").split(/\s+--\s+/);
+  const toks = left.trim().split(/\s+/).filter(Boolean);
+  return {
+    repo: toks[0] && toks[0] !== "." ? toks[0] : "",
+    args: toks.slice(1).filter((t) => !t.startsWith("@")),
+    branches: toks.filter((t) => t.startsWith("@")).map((t) => t.slice(1)),
+    message: rest.join(" -- ").trim(),
+  };
+}
+function ghApprove(title, lines, preview) {
+  return new Promise((resolve) => {
+    const sheet = el("div", "tool-sheet");
+    sheet.append(el("strong", "", title), el("code", "tool-path", lines.join("\n")));
+    if (preview)
+      sheet.append(el("pre", "tool-preview", preview.slice(0, 900) + (preview.length > 900 ? "\n…" : "")));
+    const row = el("div", "tool-row");
+    const done = (v) => {
+      sheet.remove();
+      resolve(v);
+    };
+    const no = el("button", "quiet", "Rechazar");
+    const yes = el("button", "primary", "Confirmar y subir");
+    no.onclick = () => done(false);
+    yes.onclick = () => done(true);
+    row.append(no, yes);
+    sheet.append(row);
+    document.body.append(sheet);
+  });
+}
+
+/* ---------- ejecución ---------- */
+async function runGitHubTool(op) {
+  if (!state.connected)
+    return "ERROR: GitHub no está conectado. Pide al usuario que conecte su cuenta en Ajustes (perfil → GitHub).";
+  const p = ghParse(op);
+  const need = (cond, msg) => {
+    if (!cond) throw new Error(msg);
+  };
+  try {
+    switch (op.op) {
+      case "gh-repos": {
+        const r = await ghCall("repos");
+        if (!r.ok) return "ERROR: " + r.error;
+        return r.data.length ? r.data.length + " repositorios:\n" + ghRepoLines(r.data) + (r.data.length > 100 ? "\n[solo los 100 más recientes]" : "") : "La cuenta no tiene repositorios accesibles con este token.";
+      }
+      case "gh-list":
+      case "gh-read": {
+        need(p.repo, "Indica propietario/repo.");
+        const branch = p.branches[0] || ghDefaultBranch(p.repo);
+        const path = (p.args[0] || "").replace(/^\.\/?$/, "").replace(/^\/+/, "");
+        const r = await ghCall("read", { repo: p.repo, branch, path });
+        if (!r.ok) return "ERROR: " + r.error;
+        const res = r.data.result;
+        if (Array.isArray(res))
+          return (
+            p.repo + "@" + branch + ":/" + path + "\n" +
+            res
+              .map((f) => (f.type === "note" ? "[" + f.name + "]" : (f.type === "dir" ? "carpeta  " : "archivo  ") + f.name + (f.type === "dir" ? "/" : kb(f.size))))
+              .join("\n")
+          );
+        if (op.op === "gh-list") return "«" + path + "» es un archivo" + kb(res.size) + ". Usa gh-read para leerlo.";
+        ghShas.set(p.repo + "|" + branch + "|" + path, res.sha);
+        const text = res.text || "";
+        return (
+          p.repo + "@" + branch + ":" + path + "\n````\n" +
+          text.slice(0, GH_READ_LIMIT) + "\n````" +
+          (text.length > GH_READ_LIMIT ? "\n[recortado: " + text.length + " caracteres en total]" : "")
+        );
+      }
+      case "gh-find":
+      case "gh-search": {
+        need(p.repo, "Indica propietario/repo.");
+        const query = p.args.join(" ");
+        need(query.length >= 2, "Escribe al menos 2 letras para buscar.");
+        const branch = p.branches[0] || ghDefaultBranch(p.repo);
+        const r = await ghCall(op.op === "gh-find" ? "find" : "search", { repo: p.repo, branch, query });
+        if (!r.ok) return "ERROR: " + r.error;
+        const list = r.data.results;
+        return list.length
+          ? list.length + " resultados en " + p.repo + ":\n" + list.map((f) => "- " + f.path + kb(f.size)).join("\n") + (r.data.truncated ? "\n[resultados parciales]" : "")
+          : "Sin resultados para «" + query + "».";
+      }
+      case "gh-write": {
+        need(p.repo, "Indica propietario/repo.");
+        const path = (p.args[0] || "").replace(/^\/+/, "");
+        need(path, "Indica la ruta del archivo.");
+        const branch = p.branches[0] || ghDefaultBranch(p.repo);
+        const message = p.message || "Cambios desde Auren";
+        if (
+          !(await ghApprove(
+            "Auren quiere subir un commit a GitHub",
+            [p.repo + " · rama " + branch, path + " · " + new TextEncoder().encode(op.content || "").length + " B", "«" + message + "»"],
+            op.content,
+          ))
+        )
+          return "El usuario rechazó subir el commit.";
+        const key = p.repo + "|" + branch + "|" + path;
+        let sha = ghShas.get(key) || "";
+        if (!sha) {
+          const cur = await ghCall("read", { repo: p.repo, branch, path });
+          if (cur.ok) {
+            need(!Array.isArray(cur.data.result), "«" + path + "» es una carpeta.");
+            sha = cur.data.result.sha;
+          } else need(/no encontr/i.test(cur.error), cur.error);
+        }
+        const r = await ghCall("write", { repo: p.repo, branch, path, sha, text: op.content || "", message });
+        if (!r.ok) return "ERROR: " + r.error;
+        ghShas.set(key, r.data.sha);
+        toast("Commit subido a " + p.repo + " (" + branch + ").");
+        return "Commit subido correctamente a " + p.repo + "@" + branch + ": " + path + (r.data.url ? "\n" + r.data.url : "");
+      }
+      case "gh-branch": {
+        need(p.repo, "Indica propietario/repo.");
+        const name = p.args[0];
+        need(name, "Indica el nombre de la rama nueva.");
+        const from = p.branches[0] || ghDefaultBranch(p.repo);
+        if (!(await ghApprove("Auren quiere crear una rama", [p.repo, name + "  (desde " + from + ")"])))
+          return "El usuario rechazó crear la rama.";
+        const r = await ghCall("branch", { repo: p.repo, name, from });
+        if (!r.ok) return "ERROR: " + r.error;
+        toast("Rama creada: " + name);
+        return "Rama «" + name + "» creada en " + p.repo + " desde " + from + ".";
+      }
+      case "gh-pr": {
+        need(p.repo, "Indica propietario/repo.");
+        const head = p.branches[0],
+          base = p.branches[1] || ghDefaultBranch(p.repo);
+        need(head, "Indica la rama de origen con @rama.");
+        const title = p.message || "Cambios desde Auren";
+        if (!(await ghApprove("Auren quiere abrir un pull request", [p.repo, head + " → " + base, "«" + title + "»"], op.content)))
+          return "El usuario rechazó abrir el pull request.";
+        const r = await ghCall("pr", { repo: p.repo, head, base, title, body: op.content || "" });
+        if (!r.ok) return "ERROR: " + r.error;
+        toast("Pull request #" + r.data.number + " abierto.");
+        return "Pull request #" + r.data.number + " abierto: " + r.data.url;
+      }
+    }
+  } catch (e) {
+    return "ERROR: " + e.message;
+  }
+  return "ERROR: acción desconocida.";
+}
+
+/* ---------- atajo: «lista mis repositorios» se responde con datos reales, sin depender del modelo ---------- */
+function ghWantsRepoList(text) {
+  const t = text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  return (
+    t.length < 90 &&
+    /\brepo(sitorio)?s\b/.test(t) &&
+    /\b(list\w*|muestr\w*|ensen\w*|dime|cuales|ver|revis\w*|chec\w*|mis)\b/.test(t) &&
+    !/\b(como|explica\w*|crea\w*|nuevo|borra\w*|elimina\w*|sube|subir)\b/.test(t)
+  );
+}
+async function ghAnswerRepoList(text) {
+  const sid = current.id;
+  messages.push({ role: "user", content: text });
+  persist();
+  $("prompt").value = "";
+  autoSize();
+  renderChat();
+  toast("Consultando GitHub…");
+  const out = await runGitHubTool({ op: "gh-repos", path: "", content: "" });
+  if (current.id !== sid) return;
+  const ok = !out.startsWith("ERROR");
+  messages.push({
+    role: "assistant",
+    content: ok
+      ? "Estos son tus repositorios en GitHub" + (state.githubLogin ? " (cuenta **" + state.githubLogin + "**)" : "") + ":\n\n" + out.replace(/^\d+ repositorios:\n/, "") + "\n\nDime con cuál quieres trabajar: puedo ver carpetas, leer y buscar archivos, modificar código y subir los cambios como commit."
+      : "No pude consultar GitHub: " + out.replace(/^ERROR: /, ""),
+  });
+  persist();
+  renderChat();
+}

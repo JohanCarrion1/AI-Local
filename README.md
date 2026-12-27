@@ -1,4 +1,4 @@
-# Auren · Android 2.13.3
+# Auren · Android 2.14.0
 
 Auren es el nuevo nombre de AI Local. Mantiene `com.ailocal.app`, la firma de actualización, los modelos descargados, el historial y los ajustes. Su icono conserva el diseño elegido: tres formas curvas en coral, naranja y dorado, centradas sobre fondo espresso. Incluye recursos adaptativos y una variante monocroma para iconos temáticos y notificaciones.
 
@@ -6,9 +6,9 @@ Asistente Android con inferencia **dentro de la aplicación**, sin Termux, Pytho
 
 ## Instalar
 
-**[Descargar Auren-2.13.3.apk directamente](https://github.com/JohanCarrion1/AI-Local/releases/download/v2.13.3/Auren-2.13.3.apk)**
+**[Descargar Auren-2.14.0.apk directamente](https://github.com/JohanCarrion1/AI-Local/releases/download/v2.14.0/Auren-2.14.0.apk)**
 
-Abre ese archivo `.apk` en un teléfono **Android 8+ de 64 bits (ARM64)** e instálalo sobre la versión anterior. No hace falta descomprimirlo. Android debe identificarlo como **Auren 2.13.3**.
+Abre ese archivo `.apk` en un teléfono **Android 8+ de 64 bits (ARM64)** e instálalo sobre la versión anterior. No hace falta descomprimirlo. Android debe identificarlo como **Auren 2.14.0**.
 
 El antiguo `ai-local-hub-package.zip` era el proyecto Python de escritorio y no se instala en Android; ya no forma parte del repositorio.
 
@@ -233,3 +233,13 @@ El logo ya no queda pegado a los bordes: se muestra la imagen original completa,
 ## Mascota de Code (2.13.3)
 
 La sección Code tiene a **Bit**, un robot original dibujado en SVG: flota, parpadea, te sigue con la mirada, mira al cuadro de texto y teclea mientras escribes, orbita con su anillo y, mientras Auren genera, se queda pensando junto al cuadro de mensaje. Tócalo y se alegra. Respeta «reducir movimiento» del sistema.
+
+## GitHub real desde el chat (2.14.0)
+
+Con la cuenta conectada (y siempre con Internet), el chat ya no inventa repositorios: Auren consulta la API de GitHub.
+
+- «Lista mis repositorios» se responde directamente con los datos reales de tu cuenta, sin pasar por el modelo.
+- El modelo dispone de herramientas reales: `gh-repos`, `gh-list`, `gh-read`, `gh-find`, `gh-search`, `gh-branch`, `gh-write` (commit, también de archivos nuevos) y `gh-pr` (pull request).
+- Cualquier cambio (commit, rama, pull request) muestra una hoja de confirmación con el repositorio, la rama, el mensaje y una vista previa antes de subir nada.
+- Las herramientas se encadenan (listar → leer → modificar → subir); cada ronda queda como su propio mensaje.
+- Sin conexión, GitHub responde con un aviso claro y no se pierde el trabajo.

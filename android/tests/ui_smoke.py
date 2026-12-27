@@ -637,6 +637,45 @@ with sync_playwright() as p:
     assert not vision.locator('.message-photo img').count()
     assert not errors, errors
 
+    # GitHub real desde el chat: listar repos sin inventar, leer, y subir un commit con confirmación.
+    gh=browser.new_page(viewport={'width':390,'height':844})
+    gh.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};try{localStorage.setItem("auren.section","code")}catch(e){}')
+    gh.goto('http://127.0.0.1:8765')
+    gh.evaluate('(s)=>receive("state",s)',{**state,'connected':True,'githubLogin':'johan','active':'qwen7'})
+    assert gh.evaluate('calls.some(c=>c[0]==="repos")'),'Debe cargar los repositorios al conectarse'
+    gh.evaluate('receive("repos",[{full_name:"johan/app",default_branch:"dev"},{full_name:"johan/otro",default_branch:"main",private:true}])')
+    gh.locator('#prompt').fill('Listame los repositorios, ojo repositorios');gh.locator('#send').click()
+    assert not gh.evaluate('calls.some(c=>c[0]==="chat")'),'Listar repositorios no debe depender del modelo'
+    gh.evaluate('receive("repos",[{full_name:"johan/app",default_branch:"dev"},{full_name:"johan/otro",default_branch:"main",private:true}])')
+    gh.locator('.bubble.assistant').last.wait_for()
+    text=gh.locator('.bubble.assistant').last.inner_text()
+    assert 'johan/app' in text and 'johan/otro' in text and 'proyecto-frontend' not in text, text
+    # El modelo pide leer un archivo: se ejecuta contra GitHub y el resultado vuelve al modelo.
+    gh.locator('#prompt').fill('Abre main.js de johan/app');gh.locator('#send').click()
+    assert gh.evaluate('calls.at(-1)[0]')=='chat'
+    assert 'auren-gh-read' in gh.evaluate('calls.at(-1)[1].messages[0].content') and 'johan/app (dev)' in gh.evaluate('calls.at(-1)[1].messages[0].content')
+    deliver(gh,'```auren-gh-read johan/app main.js\n```')
+    cmd=gh.evaluate('calls.at(-1)');assert cmd[0]=='read' and cmd[1]['repo']=='johan/app' and cmd[1]['branch']=='dev' and cmd[1]['path']=='main.js',cmd
+    gh.evaluate('receive("file",{repo:"johan/app",branch:"dev",path:"main.js",result:{sha:"v1",text:"const x = 1;"}})')
+    gh.wait_for_function('calls.at(-1)[0]==="chat"')
+    assert 'const x = 1;' in gh.evaluate('calls.at(-1)[1].messages.at(-1).content')
+    # Subir un archivo nuevo: confirmación obligatoria, busca el sha, y escribe un commit.
+    deliver(gh,'```auren-gh-write johan/app nuevo.js @dev -- Añade nuevo\nconst y = 2;\n```')
+    gh.locator('.tool-sheet').wait_for()
+    assert not gh.evaluate('calls.some(c=>c[0]==="write")'),'No debe subir nada antes de confirmar'
+    gh.get_by_text('Confirmar y subir').click()
+    gh.wait_for_function('calls.at(-1)[0]==="read"')
+    gh.evaluate('receive("githubError",{action:"read",message:"GitHub no encontró eso. Revisa el repositorio."})')
+    gh.wait_for_function('calls.at(-1)[0]==="write"')
+    w=gh.evaluate('calls.at(-1)[1]')
+    assert w['repo']=='johan/app' and w['branch']=='dev' and w['path']=='nuevo.js' and w['sha']=='' and w['text']=='const y = 2;' and w['message']=='Añade nuevo',w
+    gh.evaluate('receive("saved",{repo:"johan/app",path:"nuevo.js",branch:"dev",sha:"n1",url:"https://github.com/johan/app/commit/abc"})')
+    gh.wait_for_function('calls.at(-1)[0]==="chat"')
+    assert 'Commit subido correctamente' in gh.evaluate('calls.at(-1)[1].messages.at(-1).content')
+    # Sin cuenta conectada, pedir los repositorios muestra la conexión en vez de inventar nada.
+    gh.evaluate('(s)=>receive("state",s)',{**state,'connected':False})
+    gh.close()
+
     # Mascota de Code: aparece en la bienvenida de Code y se mueve; Chat conserva el logo.
     bot=browser.new_page(viewport={'width':360,'height':760})
     bot.add_init_script("localStorage.setItem('auren.section','code');window.Native={command:()=>{}};")

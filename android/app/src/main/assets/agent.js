@@ -100,7 +100,7 @@ function takeFiles() {
 function parseTools(text) {
   const ops = [];
   const re =
-    /^[ \t]*(`{3,})[ \t]*auren-(list|read|write|mkdir)[ \t]*([^\n`]*)\n([\s\S]*?)\n?^[ \t]*\1[ \t]*$/gm;
+    /^[ \t]*(`{3,})[ \t]*auren-(list|read|write|mkdir|gh-repos|gh-list|gh-read|gh-find|gh-search|gh-write|gh-branch|gh-pr)[ \t]*([^\n`]*)\n([\s\S]*?)\n?^[ \t]*\1[ \t]*$/gm;
   let m;
   while ((m = re.exec(text))) {
     const path = m[3].trim().replace(/^["'`]|["'`]$/g, "") || ".";
@@ -153,6 +153,14 @@ async function runTools(ops) {
   const out = [];
   for (const op of ops) {
     const head = "### " + op.op + " " + op.path + "\n";
+    if (op.op.startsWith("gh-")) {
+      out.push(head + (await runGitHubTool(op)));
+      continue;
+    }
+    if (!folderName) {
+      out.push(head + "ERROR: no hay una carpeta de trabajo conectada.");
+      continue;
+    }
     const needs = op.op === "write" || op.op === "mkdir";
     if (needs && !alwaysAllow && !prefs.autoWrite && !(await approve(op))) {
       out.push(head + "El usuario rechazó esta acción.");
@@ -168,7 +176,7 @@ async function runTools(ops) {
 }
 function agentAfterAnswer() {
   const last = messages.at(-1);
-  if (!folderName || running || last?.role !== "assistant" || last.toolsDone) return;
+  if ((!folderName && !state.connected) || running || last?.role !== "assistant" || last.toolsDone) return;
   const ops = parseTools(last.content);
   if (!ops.length) return;
   last.toolsDone = true;
@@ -181,6 +189,7 @@ function agentAfterAnswer() {
     messages.push({
       role: "user",
       hidden: true,
+      tool: true,
       content:
         "Resultado de las herramientas:\n\n" +
         text +

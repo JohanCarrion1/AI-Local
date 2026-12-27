@@ -573,7 +573,8 @@ public class MainActivity extends Activity {
         if (code < 200 || code >= 300)
           throw new IOException(
               code == 409 || code == 422
-                  ? "El archivo cambió en GitHub. Recárgalo antes de guardar."
+                  ? "GitHub rechazó la operación: el archivo cambió (recárgalo), la rama ya existe o"
+                      + " ya hay un pull request igual."
                   : "GitHub HTTP " + code + ". Revisa token, permisos y repositorio.");
         InputStream in = c.getInputStream();
         if ("gzip".equalsIgnoreCase(c.getContentEncoding()))
@@ -1082,12 +1083,12 @@ public class MainActivity extends Activity {
                         new JSONObject()
                             .put("message", p.getString("message"))
                             .put("branch", p.getString("branch"))
-                            .put("sha", p.getString("sha"))
                             .put(
                                 "content",
                                 Base64.encodeToString(
                                     p.getString("text").getBytes(StandardCharsets.UTF_8),
                                     Base64.NO_WRAP));
+                    if (!p.optString("sha").isEmpty()) body.put("sha", p.getString("sha"));
                     JSONObject result =
                         (JSONObject)
                             github(
@@ -1101,7 +1102,59 @@ public class MainActivity extends Activity {
                             .put("repo", r)
                             .put("path", p.getString("path"))
                             .put("branch", p.getString("branch"))
-                            .put("sha", result.getJSONObject("content").getString("sha")));
+                            .put("sha", result.getJSONObject("content").getString("sha"))
+                            .put(
+                                "url",
+                                result.getJSONObject("commit").optString("html_url", "")));
+                    break;
+                  }
+                case "branch":
+                  {
+                    String r = repo(p.getString("repo")), name = p.getString("name").trim();
+                    if (!name.matches("[A-Za-z0-9._/-]{1,100}") || name.contains(".."))
+                      throw new IOException("Nombre de rama no válido");
+                    JSONObject base =
+                        (JSONObject)
+                            github(
+                                "/repos/" + r + "/git/ref/heads/" + path(p.getString("from")),
+                                "GET",
+                                null,
+                                token);
+                    github(
+                        "/repos/" + r + "/git/refs",
+                        "POST",
+                        new JSONObject()
+                            .put("ref", "refs/heads/" + name)
+                            .put("sha", base.getJSONObject("object").getString("sha")),
+                        token);
+                    event(
+                        "ghbranch",
+                        new JSONObject()
+                            .put("repo", r)
+                            .put("name", name)
+                            .put("from", p.getString("from")));
+                    break;
+                  }
+                case "pr":
+                  {
+                    String r = repo(p.getString("repo"));
+                    JSONObject res =
+                        (JSONObject)
+                            github(
+                                "/repos/" + r + "/pulls",
+                                "POST",
+                                new JSONObject()
+                                    .put("title", p.getString("title"))
+                                    .put("head", p.getString("head"))
+                                    .put("base", p.getString("base"))
+                                    .put("body", p.optString("body")),
+                                token);
+                    event(
+                        "ghpr",
+                        new JSONObject()
+                            .put("repo", r)
+                            .put("number", res.getInt("number"))
+                            .put("url", res.optString("html_url")));
                     break;
                   }
               }
@@ -1112,6 +1165,8 @@ public class MainActivity extends Activity {
                   || action.equals("read")
                   || action.equals("find")
                   || action.equals("search")
+                  || action.equals("branch")
+                  || action.equals("pr")
                   || action.equals("write")) {
                 try {
                   event(
