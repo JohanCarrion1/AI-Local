@@ -61,8 +61,8 @@ function openMenu() {
   add(
     folderName ? "Quitar carpeta (" + folderName + ")" : "Carpeta de trabajo",
     folderName
-      ? "Nexo deja de ver tus archivos"
-      : "Nexo podrá leer y escribir dentro de ella",
+      ? "Milo deja de ver tus archivos"
+      : "Milo podrá leer y escribir dentro de ella",
     () => command(folderName ? "folderClear" : "folderPick"),
   );
   $("attach").closest(".composebar").parentElement.append(menu);
@@ -137,7 +137,7 @@ function approve(op) {
     const sheet = el("div", "tool-sheet");
     const bytes = new TextEncoder().encode(op.content || "").length;
     sheet.append(
-      el("strong", "", op.op === "write" ? "Nexo quiere escribir un archivo" : "Nexo quiere crear una carpeta"),
+      el("strong", "", op.op === "write" ? "Milo quiere escribir un archivo" : "Milo quiere crear una carpeta"),
       el("code", "tool-path", op.path + (op.op === "write" ? "  ·  " + bytes + " B" : "")),
     );
     if (op.op === "write")
@@ -169,7 +169,7 @@ async function runTools(ops) {
       return {path,text:op.content,sha:ghShas.get(first.repo+"|"+branch+"|"+path)};
     });
     try {
-      const saved=await pushBatch({repo:first.repo,branch},files,first.message||"Cambios desde Nexo",
+      const saved=await pushBatch({repo:first.repo,branch},files,first.message||"Cambios desde Milo",
         async(summary,send)=>await ghApprove("Subir varios archivos",summary,files.map(f=>f.path+"\\n"+f.text).join("\\n"))?send():null);
       if(!saved)return "El usuario canceló el envío.";
       files.forEach(f=>ghShas.delete(first.repo+"|"+branch+"|"+f.path));

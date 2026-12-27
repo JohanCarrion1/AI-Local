@@ -1447,3 +1447,28 @@ dialog.settings-dialog .dialog-heading {
 #stagedFiles textarea { min-height:110px; font-family:monospace }
 #serverStatus,#pushStatus { display:block; margin-top:10px; overflow-wrap:anywhere }
 #confirmText { max-height:50dvh; white-space:pre-wrap; overflow:auto; overflow-wrap:anywhere }
+
+.milo-cat svg { display: block; }
+.cat-breath, .cat-tail, .cat-eyes { transform-box: fill-box; }
+.cat-breath { transform-origin: bottom; animation: cat-breathe 5s ease-in-out infinite; }
+.cat-tail { transform-origin: left bottom; animation: cat-sway 4s ease-in-out infinite; }
+.cat-eyes { transform-origin: center; animation: cat-blink 5.8s ease-in-out infinite; }
+.cat-gaze { transform: translate(var(--cat-x, 0px), var(--cat-y, 0px)); transition: transform .3s ease-out; }
+.bot-dock .milo-cat { pointer-events: none; }
+
+@keyframes cat-breathe {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(1.025); }
+}
+@keyframes cat-sway {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(12deg); }
+}
+@keyframes cat-blink {
+  0%, 87%, 94%, 100% { transform: scaleY(1); }
+  90%, 91% { transform: scaleY(.12); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cat-breath, .cat-tail, .cat-eyes { animation: none; }
+  .cat-gaze { transform: none; transition: none; }
+}

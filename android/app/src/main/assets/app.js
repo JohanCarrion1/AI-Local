@@ -399,7 +399,7 @@ function updateHeader() {
   const usable = modelAllowed(m) ? m : null;
   $("activeModel").textContent =
     currentPage === "chat"
-      ? remoteModel()?.model || usable?.name || (chatSection() === "code" ? "Nexo Code" : "Nexo")
+      ? remoteModel()?.model || usable?.name || (chatSection() === "code" ? "Milo Code" : "Milo")
       : currentPage === "library"
         ? "Modelos"
         : "Imágenes";
@@ -766,13 +766,13 @@ function renderChat(streamOnly = false) {
   if (!messages.length && !answer && operationKind !== "chat" && !chatFailure) {
     const welcome = el("div", "welcome");
     let mark;
-    if (chatSection() === "code" && window.NexoBot) {
+    if (chatSection() === "code" && window.MiloCat) {
       mark = el("div", "bot-hero");
-      mark.append(window.NexoBot.create(150));
+      mark.append(window.MiloCat.create(150));
     } else {
       mark = el("div", "brand-mark");
       const brand = el("img", "");
-      brand.src = "nexo.svg";
+      brand.src = "milo.png";
       brand.alt = "";
       mark.append(brand);
     }
@@ -813,7 +813,7 @@ function renderChat(streamOnly = false) {
       }
       const b = el("div", "bubble " + m.role);
       b.messageRef = m;
-      b.append(el("small", "", m.role === "user" ? "Tú" : "Nexo"));
+      b.append(el("small", "", m.role === "user" ? "Tú" : "Milo"));
       if (m.role === "assistant" && m.thinking)
         b.append(thinkingBlock(m.thinking));
       b.append(
@@ -954,7 +954,7 @@ function renderChat(streamOnly = false) {
     if (operationKind === "chat") {
       const b = el("div", "bubble assistant");
       b.append(
-        el("small", "", "Nexo"),
+        el("small", "", "Milo"),
         streamingView(),
       );
       root.append(b);
@@ -1689,7 +1689,7 @@ function applyInference(data) {
     setAttachment(data.selectedImage?.status ? data.selectedImage : null);
   $("unloadModel").disabled = !state.active || data.busy;
   $("backgroundStatus").textContent = data.backgroundRestricted
-    ? "Android está restringiendo el segundo plano. Abre Permisos y batería y elige batería sin restricciones para Nexo."
+    ? "Android está restringiendo el segundo plano. Abre Permisos y batería y elige batería sin restricciones para Milo."
     : state.active
       ? "El modelo se mantiene en segundo plano. Usa la notificación para volver o detener la respuesta."
       : "Al cargar un modelo, la app lo mantiene con una notificación y continúa las respuestas al cambiar de aplicación.";

@@ -1,5 +1,5 @@
 /* GitHub real desde el chat. El modelo pide acciones con bloques ```auren-gh-…```
-   y Nexo las ejecuta contra la API de GitHub (con Internet). Nada se inventa:
+   y Milo las ejecuta contra la API de GitHub (con Internet). Nada se inventa:
    cada resultado vuelve al modelo tal como lo devolvió GitHub. Los cambios
    (commit, rama, pull request) siempre piden confirmación. */
 "use strict";
@@ -207,10 +207,10 @@ async function runGitHubTool(op) {
         const path = (p.args[0] || "").replace(/^\/+/, "");
         need(path, "Indica la ruta del archivo.");
         const branch = p.branches[0] || ghDefaultBranch(p.repo);
-        const message = p.message || "Cambios desde Nexo";
+        const message = p.message || "Cambios desde Milo";
         if (
           !(await ghApprove(
-            "Nexo quiere subir un commit a GitHub",
+            "Milo quiere subir un commit a GitHub",
             [p.repo + " · rama " + branch, path + " · " + new TextEncoder().encode(op.content || "").length + " B", "«" + message + "»"],
             op.content,
           ))
@@ -236,7 +236,7 @@ async function runGitHubTool(op) {
         const name = p.args[0];
         need(name, "Indica el nombre de la rama nueva.");
         const from = p.branches[0] || ghDefaultBranch(p.repo);
-        if (!(await ghApprove("Nexo quiere crear una rama", [p.repo, name + "  (desde " + from + ")"])))
+        if (!(await ghApprove("Milo quiere crear una rama", [p.repo, name + "  (desde " + from + ")"])))
           return "El usuario rechazó crear la rama.";
         const r = await ghCall("branch", { repo: p.repo, name, from });
         if (!r.ok) return "ERROR: " + r.error;
@@ -248,8 +248,8 @@ async function runGitHubTool(op) {
         const head = p.branches[0],
           base = p.branches[1] || ghDefaultBranch(p.repo);
         need(head, "Indica la rama de origen con @rama.");
-        const title = p.message || "Cambios desde Nexo";
-        if (!(await ghApprove("Nexo quiere abrir un pull request", [p.repo, head + " → " + base, "«" + title + "»"], op.content)))
+        const title = p.message || "Cambios desde Milo";
+        if (!(await ghApprove("Milo quiere abrir un pull request", [p.repo, head + " → " + base, "«" + title + "»"], op.content)))
           return "El usuario rechazó abrir el pull request.";
         const r = await ghCall("pr", { repo: p.repo, head, base, title, body: op.content || "" });
         if (!r.ok) return "ERROR: " + r.error;

@@ -179,7 +179,7 @@ public class MainActivity extends Activity {
             // Returning false would crash this whole process, taking the loaded model and the
             // response in progress with it. The inference service lives in this process, so
             // only the UI is rebuilt and then reattaches to the running job.
-            android.util.Log.w("Nexo", "WebView renderer gone; crashed=" + detail.didCrash());
+            android.util.Log.w("Milo", "WebView renderer gone; crashed=" + detail.didCrash());
             if (destroyed) return true;
             rendererLost = true;
             if (visible) handler.post(MainActivity.this::recoverWebView);
@@ -400,7 +400,7 @@ public class MainActivity extends Activity {
       file(f).delete();
       DownloadManager.Request req =
           new DownloadManager.Request(Uri.parse(f.getString("url")))
-              .setTitle("Nexo · " + m.getString("name"))
+              .setTitle("Milo · " + m.getString("name"))
               .setNotificationVisibility(
                   DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
               .setDestinationInExternalFilesDir(this, "models", f.getString("file"));
@@ -1402,7 +1402,7 @@ public class MainActivity extends Activity {
         handled -> {
           if (destroyed || "true".equals(handled)) return;
           new AlertDialog.Builder(this)
-              .setMessage("¿Salir de Nexo?")
+              .setMessage("¿Salir de Milo?")
               .setPositiveButton("Salir", (d, w) -> finish())
               .setNegativeButton("Continuar", null)
               .show();

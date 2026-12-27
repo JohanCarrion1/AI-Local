@@ -1,4 +1,4 @@
-name: Nexo • Android APK + Windows EXE
+name: Milo • Android APK + Windows EXE
 on:
   push:
     branches: [main]
@@ -25,8 +25,8 @@ jobs:
         run: ./windows/build.ps1
       - uses: actions/upload-artifact@v4
         with:
-          name: Nexo-Windows-x64-EXE
-          path: dist/Nexo-*.exe
+          name: Milo-Windows-x64-EXE
+          path: dist/Milo-*.exe
           if-no-files-found: error
           retention-days: 30
   build:
@@ -72,13 +72,13 @@ jobs:
           version = re.search(r"versionName '([^']+)'", pathlib.Path('android/app/build.gradle').read_text()).group(1)
           folder = pathlib.Path(os.environ['RUNNER_TEMP']) / 'auren-apk'
           folder.mkdir(exist_ok=True)
-          shutil.copyfile('android/app/build/outputs/apk/debug/app-debug.apk', folder / ('Nexo-' + version + '.apk'))
+          shutil.copyfile('android/app/build/outputs/apk/debug/app-debug.apk', folder / ('Milo-' + version + '.apk'))
           with open(os.environ['GITHUB_ENV'], 'a') as env:
               env.write('APK_VERSION=' + version + '\n')
           PYNAME
       - uses: actions/upload-artifact@v4
         with:
-          name: Nexo-${{ env.APK_VERSION }}-Android-APK
+          name: Milo-${{ env.APK_VERSION }}-Android-APK
           path: ${{ runner.temp }}/auren-apk/*.apk
           if-no-files-found: error
           retention-days: 30
@@ -97,33 +97,33 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: Nexo-*
+          pattern: Milo-*
           path: apk
           merge-multiple: true
       - name: Verify and publish the APK
         run: |
           set -euo pipefail
-          exe=$(ls apk/Nexo-*.exe)
-          apk=$(ls apk/Nexo-*.apk)
-          version=$(basename "$apk" .apk | sed 's/^Nexo-//')
+          exe=$(ls apk/Milo-*.exe)
+          apk=$(ls apk/Milo-*.apk)
+          version=$(basename "$apk" .apk | sed 's/^Milo-//')
           python3 - "$apk" "$version" <<'PY'
           import sys, zipfile
           path, version = sys.argv[1:]
           with zipfile.ZipFile(path) as apk:
               names = set(apk.namelist())
               assert {'AndroidManifest.xml', 'classes.dex', 'resources.arsc', 'lib/arm64-v8a/libailocal.so'} <= names
-              assert 'Nexo · ' + version in apk.read('assets/index.html').decode()
+              assert 'Milo · ' + version in apk.read('assets/index.html').decode()
           PY
           sha=$(sha256sum "$apk" | cut -d' ' -f1)
           tag="v$version"
-          notes="Android ARM64 y Windows x64. Descarga Nexo-$version.apk y ábrelo directamente. SHA-256: $sha"
+          notes="Android ARM64 y Windows x64. Descarga Milo-$version.apk y ábrelo directamente. SHA-256: $sha"
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" "$apk" "$exe" --clobber
             gh release edit "$tag" --notes "$notes" --draft=false
           else
-            gh release create "$tag" "$apk" "$exe" --target "$GITHUB_SHA" --title "Nexo $version · Android APK" --notes "$notes"
+            gh release create "$tag" "$apk" "$exe" --target "$GITHUB_SHA" --title "Milo $version · Android APK" --notes "$notes"
           fi
-          printf '### APK Android\n\n[Descargar Nexo %s](https://github.com/%s/releases/download/%s/Nexo-%s.apk)\n' "$version" "$GH_REPO" "$tag" "$version" >> "$GITHUB_STEP_SUMMARY"
+          printf '### APK Android\n\n[Descargar Milo %s](https://github.com/%s/releases/download/%s/Milo-%s.apk)\n' "$version" "$GH_REPO" "$tag" "$version" >> "$GITHUB_STEP_SUMMARY"
 
   interface-test:
     runs-on: ubuntu-24.04

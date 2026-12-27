@@ -17,7 +17,7 @@ static class Program {
     static int Main(string[] args) {
         bool test = args.Contains("--smoke");
         ApplicationConfiguration.Initialize();
-        string bundle = Path.Combine(Path.GetTempPath(),"Nexo-"+Guid.NewGuid().ToString("N"));
+        string bundle = Path.Combine(Path.GetTempPath(),"Milo-"+Guid.NewGuid().ToString("N"));
         try {
             using var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("bundle.zip")!;
             ZipFile.ExtractToDirectory(stream,bundle);
@@ -29,7 +29,7 @@ static class Program {
     }
     internal static void Error(Exception ex,bool test) {
         if(test) File.WriteAllText(Path.Combine(Path.GetTempPath(),"nexo-smoke.log"),ex.ToString());
-        else MessageBox.Show(ex.Message,"Nexo",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+        else MessageBox.Show(ex.Message,"Milo",MessageBoxButtons.OK,MessageBoxIcon.Warning);
     }
 }
 
@@ -46,7 +46,7 @@ sealed partial class Studio : Form {
     string Credential => Path.Combine(home,"account.bin");
     public Studio(string bundle,bool test) {
         smoke=test;
-        Text="Nexo Studio"; Width=1400; Height=930; MinimumSize=new Size(920,620);
+        Text="Milo Studio"; Width=1400; Height=930; MinimumSize=new Size(920,620);
         BackColor=Color.FromArgb(26,24,22); ForeColor=Color.WhiteSmoke;
         Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         Directory.CreateDirectory(home);
@@ -90,7 +90,7 @@ sealed partial class Studio : Form {
                         using var proc=Process.Start(new ProcessStartInfo(serverExe,"--version"){UseShellExecute=false,CreateNoWindow=true})!;
                         await proc.WaitForExitAsync();
                         if(proc.ExitCode!=0) throw new Exception("llama-server --version failed: "+proc.ExitCode);
-                        string fixture=Environment.GetEnvironmentVariable("NEXO_TEST_GGUF")??"";
+                        string fixture=Environment.GetEnvironmentVariable("MILO_TEST_GGUF")??"";
                         if(!File.Exists(fixture))throw new Exception("Missing GGUF fixture");
                         await StartModel(fixture);
                         await Chat(new JsonObject{
@@ -170,7 +170,7 @@ sealed partial class Studio : Form {
             throw new Exception("Ruta de GitHub no permitida.");
         using var req=new HttpRequestMessage(new HttpMethod(method),"https://api.github.com"+path);
         req.Headers.Authorization=new AuthenticationHeaderValue("Bearer",auth);
-        req.Headers.UserAgent.ParseAdd("Nexo-Studio/2.15");
+        req.Headers.UserAgent.ParseAdd("Milo-Studio/2.15.1");
         if(body!=null)req.Content=new StringContent(body.ToJsonString(),Encoding.UTF8,"application/json");
         using var res=await http.SendAsync(req);
         if(res.StatusCode==HttpStatusCode.NotFound)throw new Exception("GitHub no encontró la ruta. Comprueba la rama y los permisos.");

@@ -64,7 +64,7 @@ public class NativeChatTest {
   @Test
   public void downloadedModelAnswersThroughActualBridgeAndSurvivesLongPrompt() throws Exception {
     assertEquals(
-        "Nexo",
+        "Milo",
         activity().getApplicationInfo().loadLabel(activity().getPackageManager()).toString());
     assertTrue(
         activity().getPackageManager().getApplicationIcon("com.ailocal.app")

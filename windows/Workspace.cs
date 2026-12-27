@@ -85,10 +85,10 @@ sealed partial class Studio {
         Add(ai,"Mostrar u ocultar editor",()=>split.Panel1Collapsed=!split.Panel1Collapsed,Keys.Control|Keys.E);
         Controls.Add(split);Controls.Add(menu);MainMenuStrip=menu;
         FormClosing+=(_,e)=>{if(!smoke&&!CanLeave())e.Cancel=true;};
-        Log("NEXO STUDIO   /   Windows x64\nProyecto → Abrir carpeta    ·    Modelo → Abrir GGUF local o configurar llama.cpp\nGit usa las credenciales de Git para Windows. El perfil del chat usa la API de GitHub.");
+        Log("MILO STUDIO   /   Windows x64\nProyecto → Abrir carpeta    ·    Modelo → Abrir GGUF local o configurar llama.cpp\nGit usa las credenciales de Git para Windows. El perfil del chat usa la API de GitHub.");
     }
     void Guard(Action action){try{action();}catch(Exception e){Log(e.Message);}}
-    bool Confirm(string message)=>MessageBox.Show(this,message,"Nexo Studio",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
+    bool Confirm(string message)=>MessageBox.Show(this,message,"Milo Studio",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
     bool CanLeave()=>editor.Text==original || Confirm("¿Descartar los cambios sin guardar?");
     string Root()=>root.Length>0?root:throw new Exception("Abre primero una carpeta de proyecto.");
     string Relative()=>file.Length>0?Path.GetRelativePath(Root(),file):throw new Exception("Abre un archivo del proyecto.");
@@ -163,7 +163,7 @@ sealed partial class Studio {
     void RunBuild(string preset)=>Run(SystemShell(),new[]{"-NoProfile","-Command",preset.StartsWith("gradlew")?@".\"+preset:preset});
     void RunGit(params string[] args) {
         var exe=Environment.GetEnvironmentVariable("PATH")!.Split(';').Where(Path.IsPathFullyQualified)
-            .Select(d=>Path.Combine(d,"git.exe")).FirstOrDefault(File.Exists)??throw new Exception("Instala Git para Windows y reinicia Nexo.");
+            .Select(d=>Path.Combine(d,"git.exe")).FirstOrDefault(File.Exists)??throw new Exception("Instala Git para Windows y reinicia Milo.");
         Run(exe,args);
     }
     void StopTask(){if(task is {HasExited:false})task.Kill(true);}

@@ -1,10 +1,10 @@
-# Nexo 2.15.0 · Android y Windows
+# Milo 2.15.1 · Android y Windows
 
-Nexo sustituye a Auren. La actualización para Android conserva el paquete `com.ailocal.app`, la firma de desarrollo, las preferencias, los modelos y las conversaciones. La N entrelazada verde identifica ambas ediciones.
+Milo es el nuevo nombre de Nexo. La actualización para Android conserva el paquete `com.ailocal.app`, la firma de desarrollo, las preferencias, los modelos y las conversaciones. El felino angular de grafito y champán identifica ambas ediciones.
 
 ## Instalación
 
-En [Actions](https://github.com/JohanCarrion1/AI-Local/actions) abre una ejecución completada de Nexo y descomprime el artefacto de tu plataforma. El APK es para Android ARM64 desde Android 8. La aplicación portátil de Windows x64 requiere WebView2 Runtime. Windows puede advertir que el ejecutable no está firmado.
+En [Actions](https://github.com/JohanCarrion1/AI-Local/actions) abre una ejecución completada de Milo y descomprime el artefacto de tu plataforma. El APK es para Android ARM64 desde Android 8. La aplicación portátil de Windows x64 requiere WebView2 Runtime. Windows puede advertir que el ejecutable no está firmado.
 
 En Windows usa **Modelo → Abrir GGUF local**. La aplicación ejecuta llama-server en una dirección de bucle local con un puerto dinámico y una clave temporal. Cierra el proceso al salir. El GGUF se elige desde el disco. El perfil admite también un servidor propio.
 
@@ -16,7 +16,7 @@ Perfil → Servidor de IA → introduce la URL base de llama.cpp, prueba la cone
 
 ## GitHub
 
-En Perfil conecta un token limitado a los repositorios necesarios. Para subir varios archivos de texto elige repositorio y rama. Abre **Subir varios archivos**, añade archivos o cambios del editor, revisa rutas y confirma. Nexo crea un árbol y un commit, comprueba el padre y avanza la referencia sin forzar. Eliminar archivos requiere marcarlos en el editor y confirmar el commit. También se pueden crear repositorios, ramas y PR, ver commits, issues, PR y ejecuciones recientes, y solicitar flujos con workflow_dispatch. La actualización de flujos, las ramas protegidas y los permisos dependen de GitHub.
+En Perfil conecta un token limitado a los repositorios necesarios. Para subir varios archivos de texto elige repositorio y rama. Abre **Subir varios archivos**, añade archivos o cambios del editor, revisa rutas y confirma. Milo crea un árbol y un commit, comprueba el padre y avanza la referencia sin forzar. Eliminar archivos requiere marcarlos en el editor y confirmar el commit. También se pueden crear repositorios, ramas y PR, ver commits, issues, PR y ejecuciones recientes, y solicitar flujos con workflow_dispatch. La actualización de flujos, las ramas protegidas y los permisos dependen de GitHub.
 
 ## Interfaz y personalización
 

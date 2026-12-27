@@ -3,22 +3,6 @@ $PSNativeCommandUseErrorActionPreference = $true
 Set-Location $PSScriptRoot
 $version = [regex]::Match((Get-Content ../android/app/build.gradle -Raw),"versionName '([^']+)'").Groups[1].Value
 if (!$version) {throw "Missing version"}
-Add-Type -AssemblyName System.Drawing
-$img = [Drawing.Bitmap]::new(108,108)
-$g = [Drawing.Graphics]::FromImage($img)
-$g.SmoothingMode = 'AntiAlias'
-$g.Clear([Drawing.ColorTranslator]::FromHtml('#0B342C'))
-$pen = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#24E5AA'),12)
-$pen.StartCap = $pen.EndCap = 'Round'
-$g.DrawLine($pen,28,80,28,28)
-$g.DrawLine($pen,80,80,80,28)
-$pen.Color = [Drawing.ColorTranslator]::FromHtml('#BEFF95')
-$g.DrawLine($pen,28,28,80,80)
-$g.FillEllipse([Drawing.Brushes]::White,74,22,12,12)
-$icon = [Drawing.Icon]::FromHandle($img.GetHicon())
-$f = [IO.File]::Create("$PWD/nexo.ico")
-$icon.Save($f)
-$f.Dispose()
 New-Item bundle/ui -ItemType Directory -Force | Out-Null
 Copy-Item ../android/app/src/main/assets/* bundle/ui -Recurse
 Copy-Item desktop.js bundle/ui
@@ -55,11 +39,11 @@ if ($asset) {
 }
 if (!(Get-ChildItem bundle/engine -Recurse -Filter llama-server.exe)) {throw 'Missing llama-server'}
 Compress-Archive -Path bundle/* -DestinationPath bundle.zip -Force
-dotnet publish Nexo.csproj -c Release -r win-x64 --self-contained true -p:Version=$version -o ../dist
-$exe = "$PWD/../dist/Nexo-$version.exe"
-Move-Item ../dist/Nexo.exe $exe -Force
+dotnet publish Milo.csproj -c Release -r win-x64 --self-contained true -p:Version=$version -o ../dist
+$exe = "$PWD/../dist/Milo-$version.exe"
+Move-Item ../dist/Milo.exe $exe -Force
 python ../android/tests/download_fixtures.py "$env:RUNNER_TEMP/fixtures" qwen05
-$env:NEXO_TEST_GGUF = "$env:RUNNER_TEMP/fixtures/qwen05-0.gguf"
+$env:MILO_TEST_GGUF = "$env:RUNNER_TEMP/fixtures/qwen05-0.gguf"
 $proc = Start-Process $exe -ArgumentList '--smoke' -PassThru
 if (!$proc.WaitForExit(180000)) { $proc.Kill(); throw 'Desktop smoke test timed out' }
 if ($proc.ExitCode -ne 0) { Get-Content "$env:TEMP/nexo-smoke.log" -ErrorAction SilentlyContinue; throw "Desktop smoke test failed $($proc.ExitCode)" }

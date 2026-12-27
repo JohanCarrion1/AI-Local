@@ -431,7 +431,7 @@ with sync_playwright() as p:
     ag.evaluate('receive("metrics",{finishReason:"stop",context:2048,tps:1,stopped:false})')
     deliver(ag,'Voy a crearlo.\n\n```auren-write src/hola.py\nprint("hola")\n```\n')
     assert ag.locator('.md-tool').count()==1
-    ag.get_by_text('Nexo quiere escribir un archivo').wait_for()
+    ag.get_by_text('Milo quiere escribir un archivo').wait_for()
     ag.get_by_role('button',name='Permitir',exact=True).click()
     ag.wait_for_function('calls.some(c=>c[0]==="fs")')
     fs=ag.evaluate('calls.find(c=>c[0]==="fs")[1]')
@@ -566,7 +566,7 @@ with sync_playwright() as p:
     sx.locator('#closePicker').click()
     navigate(sx,'code')
     assert sx.evaluate('section')=='code' and sx.evaluate('current.section')=='code' and sx.evaluate('messages.length')==0
-    assert sx.locator('#activeModel').inner_text()=='Nexo Code'
+    assert sx.locator('#activeModel').inner_text()=='Milo Code'
     sx.locator('#menuToggle').click()
     assert 'pregunta de chat' not in sx.locator('#chatHistory').inner_text()
     sx.keyboard.press('Escape')
@@ -772,11 +772,15 @@ with sync_playwright() as p:
     bot.add_init_script("localStorage.setItem('auren.section','code');window.Native={command:()=>{}};")
     bot.goto('http://127.0.0.1:8765')
     bot.locator('.bot-hero .bot svg').wait_for()
-    first=bot.locator('.bot-hero .b-dot').get_attribute('cx')
-    bot.mouse.move(300,100);bot.wait_for_timeout(400)
-    second=bot.locator('.bot-hero .b-dot').get_attribute('cx')
-    assert first!=second,'La mascota debe animarse'
-    assert bot.locator('.bot-hero .b-eyes').get_attribute('transform')!='translate(0 0)'
+    assert bot.get_by_role('img',name='El gato de Milo Code').count()==1
+    tail=bot.locator('.bot-hero .cat-tail')
+    first=tail.evaluate('(node)=>getComputedStyle(node).transform')
+    bot.mouse.move(300,100)
+    bot.wait_for_timeout(400)
+    assert first!=tail.evaluate('(node)=>getComputedStyle(node).transform')
+    assert bot.locator('.bot-hero .milo-cat').evaluate("(node)=>node.style.getPropertyValue('--cat-x')")!=''
+    bot.emulate_media(reduced_motion='reduce')
+    assert tail.evaluate('(node)=>getComputedStyle(node).animationName')=='none'
     bot.evaluate("setSection('chat')");bot.wait_for_timeout(200)
     assert not bot.locator('.bot-hero').count() and bot.locator('.brand-mark').count()
     bot.close()

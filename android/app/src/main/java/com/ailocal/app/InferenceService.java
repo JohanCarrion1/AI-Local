@@ -145,11 +145,11 @@ public class InferenceService extends Service {
       if (exits.isEmpty()) return generic;
       switch (exits.get(0).getReason()) {
         case ApplicationExitInfo.REASON_LOW_MEMORY:
-          return "Android cerró Nexo por memoria baja mientras respondía. Cierra otras apps o"
+          return "Android cerró Milo por memoria baja mientras respondía. Cierra otras apps o"
               + " usa un modelo más pequeño y reintenta tu mensaje.";
         case ApplicationExitInfo.REASON_CRASH:
         case ApplicationExitInfo.REASON_CRASH_NATIVE:
-          return "Nexo se cerró por un error interno mientras respondía. Puedes reintentar tu"
+          return "Milo se cerró por un error interno mientras respondía. Puedes reintentar tu"
               + " mensaje.";
         case ApplicationExitInfo.REASON_USER_REQUESTED:
         case ApplicationExitInfo.REASON_USER_STOPPED:
@@ -373,7 +373,7 @@ public class InferenceService extends Service {
       status = job.optString("status");
       JSONObject progress = job.optJSONObject("progress");
       phase = progress == null ? "" : progress.optString("phase");
-      modelName = job.optString("modelName", "Nexo");
+      modelName = job.optString("modelName", "Milo");
     }
     String text =
         busy
@@ -388,7 +388,7 @@ public class InferenceService extends Service {
     Notification.Builder notification =
         new Notification.Builder(this, CHANNEL)
             .setSmallIcon(com.ailocal.app.R.drawable.ic_launcher)
-            .setContentTitle("Nexo · " + modelName)
+            .setContentTitle("Milo · " + modelName)
             .setContentText(text)
             .setContentIntent(open)
             .setOngoing(true)
