@@ -1,4 +1,4 @@
-# Auren · Android 2.14.1
+# Auren · Android 2.14.2
 
 Auren es el nuevo nombre de AI Local. Mantiene `com.ailocal.app`, la firma de actualización, los modelos descargados, el historial y los ajustes. Su icono conserva el diseño elegido: tres formas curvas en coral, naranja y dorado, centradas sobre fondo espresso. Incluye recursos adaptativos y una variante monocroma para iconos temáticos y notificaciones.
 
@@ -6,9 +6,9 @@ Asistente Android con inferencia **dentro de la aplicación**, sin Termux, Pytho
 
 ## Instalar
 
-**[Descargar Auren-2.14.1.apk directamente](https://github.com/JohanCarrion1/AI-Local/releases/download/v2.14.1/Auren-2.14.1.apk)**
+**[Descargar Auren-2.14.2.apk directamente](https://github.com/JohanCarrion1/AI-Local/releases/download/v2.14.2/Auren-2.14.2.apk)**
 
-Abre ese archivo `.apk` en un teléfono **Android 8+ de 64 bits (ARM64)** e instálalo sobre la versión anterior. No hace falta descomprimirlo. Android debe identificarlo como **Auren 2.14.1**.
+Abre ese archivo `.apk` en un teléfono **Android 8+ de 64 bits (ARM64)** e instálalo sobre la versión anterior. No hace falta descomprimirlo. Android debe identificarlo como **Auren 2.14.2**.
 
 El antiguo `ai-local-hub-package.zip` era el proyecto Python de escritorio y no se instala en Android; ya no forma parte del repositorio.
 
@@ -256,3 +256,10 @@ Con la cuenta conectada (y siempre con Internet), el chat ya no inventa reposito
 ## Modelos de 24B a 32B (2.12.1)
 
 Se añaden Qwen3 30B‑A3B, Qwen3‑Coder 30B‑A3B, QwQ 32B, DeepSeek‑R1 Distill 32B, Mistral Small 3.2 24B y cuatro variantes abliterated, con tamaños y SHA‑256 verificados en Hugging Face. Pesan de 14 a 20 GB y están pensados para PC o teléfonos con 24 GB o más de RAM; en un móvil de 4–8 GB la tarjeta los marca como no recomendados. Los modelos **A3B** son mezcla de expertos: solo 3B parámetros se activan por token, así que son mucho más rápidos que un 32B denso.
+
+## Respuestas más rápidas y chat fluido (2.14.2)
+
+- **Retomar sin releer:** después de cada respuesta Auren guarda en disco el contexto ya procesado de la conversación. Si el modelo se descarga (cierras la app, el sistema la libera…), al volver se restaura y solo se procesa el mensaje nuevo, en vez de releer los 1400+ tokens desde cero. Se conserva una sola conversación guardada y solo en modelos de texto.
+- **Menos tokens de entrada:** las instrucciones de GitHub solo se añaden cuando la conversación trata de GitHub; los chats normales no las pagan y la caché del prefijo no se rompe.
+- **Scroll estable:** el aviso «Procesando mensaje · n/total» ya no reconstruye todo el chat cada segundo (eso causaba el lag y que el chat volviera arriba).
+- Las llamadas a GitHub se muestran como una línea corta («🔧 GitHub · list repo») en vez de un bloque de código.

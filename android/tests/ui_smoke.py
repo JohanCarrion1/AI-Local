@@ -651,9 +651,10 @@ with sync_playwright() as p:
     text=gh.locator('.bubble.assistant').last.inner_text()
     assert 'johan/app' in text and 'johan/otro' in text and 'proyecto-frontend' not in text, text
     # El modelo pide leer un archivo: se ejecuta contra GitHub y el resultado vuelve al modelo.
-    gh.locator('#prompt').fill('Abre main.js de johan/app');gh.locator('#send').click()
+    gh.locator('#prompt').fill('Abre main.js del repositorio johan/app');gh.locator('#send').click()
     assert gh.evaluate('calls.at(-1)[0]')=='chat'
-    assert 'auren-gh-read' in gh.evaluate('calls.at(-1)[1].messages[0].content') and 'johan/app (dev)' in gh.evaluate('calls.at(-1)[1].messages[0].content')
+    sysmsg=gh.evaluate('calls.at(-1)[1].messages[0].content')
+    assert 'auren-gh-ACCIÓN' in sysmsg and 'johan/app' in sysmsg and 'read repo ruta' in sysmsg
     deliver(gh,'```auren-gh-read johan/app main.js\n```')
     cmd=gh.evaluate('calls.at(-1)');assert cmd[0]=='read' and cmd[1]['repo']=='johan/app' and cmd[1]['branch']=='dev' and cmd[1]['path']=='main.js',cmd
     gh.evaluate('receive("file",{repo:"johan/app",branch:"dev",path:"main.js",result:{sha:"v1",text:"const x = 1;"}})')
@@ -672,6 +673,20 @@ with sync_playwright() as p:
     gh.evaluate('receive("saved",{repo:"johan/app",path:"nuevo.js",branch:"dev",sha:"n1",url:"https://github.com/johan/app/commit/abc"})')
     gh.wait_for_function('calls.at(-1)[0]==="chat"')
     assert 'Commit subido correctamente' in gh.evaluate('calls.at(-1)[1].messages.at(-1).content')
+    # Chats normales no cargan las instrucciones de GitHub (menos tokens) y las llamadas se ven como una línea.
+    gh.evaluate('receive("state",{...state,connected:true,githubLogin:"johan",active:"qwen7"})')
+    deliver(gh,'Listo.')
+    gh.evaluate('newConversation()')
+    gh.locator('#prompt').fill('Hola, explícame qué es una variable');gh.locator('#send').click()
+    assert 'auren-gh-' not in gh.evaluate('calls.at(-1)[1].messages[0].content')
+    # El progreso de «Procesando mensaje» no reconstruye el chat (eso rompía el scroll).
+    gh.evaluate('window.__n=document.querySelector("#messages .bubble.user")')
+    for i in range(3): gh.evaluate('receive("progress",{action:"chat",phase:"prompt",current:%d,total:1640})'%(100*(i+1)))
+    assert gh.evaluate('window.__n&&window.__n.isConnected'),'El chat no debe re-renderizarse con cada avance'
+    assert 'Procesando mensaje · 300/1640' in gh.locator('.streaming').inner_text()
+    deliver(gh,'Claro.\n```auren-gh-list johan/app src\n```')
+    gh.wait_for_selector('.bubble.assistant em')
+    assert 'GitHub' in gh.locator('.bubble.assistant em').first.inner_text() and not gh.locator('.bubble.assistant .md-tool').count()
     # Sin cuenta conectada, pedir los repositorios muestra la conexión en vez de inventar nada.
     gh.evaluate('(s)=>receive("state",s)',{**state,'connected':False})
     gh.close()

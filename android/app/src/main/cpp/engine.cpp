@@ -359,6 +359,23 @@ extern "C" JNIEXPORT void JNICALL Java_com_ailocal_app_Engine_generateImage(JNIE
         fail(e,"El modelo terminó sin devolver texto. Reintenta el mensaje o vuelve a cargar el modelo.");
 }
 
+// Persist the processed prompt prefix so a reloaded model resumes a conversation without
+// re-reading it from zero. Text-only, and never after a context shift (KV is no longer exact).
+extern "C" JNIEXPORT jint JNICALL Java_com_ailocal_app_Engine_saveCache(JNIEnv * e,jclass,jstring path) {
+    if(!ctx || vision || prompt_cache.empty() || vision_past>0 || context_shifts) return 0;
+    std::string p=str(e,path);
+    if(!llama_state_save_file(ctx,p.c_str(),prompt_cache.data(),prompt_cache.size())) return 0;
+    return (jint)prompt_cache.size();
+}
+extern "C" JNIEXPORT jint JNICALL Java_com_ailocal_app_Engine_loadCache(JNIEnv * e,jclass,jstring path) {
+    if(!ctx || vision || !prompt_cache.empty()) return 0;
+    std::string p=str(e,path);
+    std::vector<llama_token> tokens(llama_n_ctx(ctx)); size_t count=0;
+    if(!llama_state_load_file(ctx,p.c_str(),tokens.data(),tokens.size(),&count) || count==0) { clear_cache(); return 0; }
+    tokens.resize(count); prompt_cache=tokens;
+    return (jint)count;
+}
+
 extern "C" JNIEXPORT jstring JNICALL Java_com_ailocal_app_Engine_stats(JNIEnv * e,jclass) {
     std::ostringstream out;
     out << "{\"context\":" << (ctx?llama_n_ctx(ctx):0)

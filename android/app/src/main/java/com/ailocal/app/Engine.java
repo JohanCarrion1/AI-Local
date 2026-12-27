@@ -82,4 +82,10 @@ final class Engine {
   static native void setSampling(float temp, float topP, int topK, float minP, float repeat);
 
   static native void unload();
+
+  /** Saves the processed prompt prefix (KV cache) to a file; returns its token count or 0. */
+  static native int saveCache(String path);
+
+  /** Restores a saved prefix after loading the same model; returns its token count or 0. */
+  static native int loadCache(String path);
 }

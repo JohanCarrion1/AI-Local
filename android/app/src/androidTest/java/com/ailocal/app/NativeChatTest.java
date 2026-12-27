@@ -231,6 +231,13 @@ public class NativeChatTest {
             + evaluate("JSON.stringify(messages.map(m=>[m.role,m.content.length]))"),
         service.snapshot().getJSONObject("job").getJSONObject("metrics").getInt("cachedTokens")
             > 20);
+    java.io.File[] savedKv =
+        new java.io.File(
+                InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(), "kv")
+            .listFiles();
+    assertTrue(
+        "The conversation prefix must be saved so reopening resumes quickly",
+        savedKv != null && savedKv.length == 1 && savedKv[0].length() > 0);
     assertFalse(activity().isFinishing());
     service.releaseModel();
     long releaseDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);

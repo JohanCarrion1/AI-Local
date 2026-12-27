@@ -9,27 +9,31 @@ let ghRepoCache = [],
 const ghShas = new Map();
 const GH_READ_LIMIT = 14000;
 
+/* Solo se añade al mensaje del sistema cuando la conversación trata de GitHub: así los chats normales
+   no gastan tokens (un 4B tarda ~10 s por cada 100 tokens de entrada) y la caché del prefijo se conserva. */
+function ghRelevant() {
+  if (!state.connected) return false;
+  const recent = messages.slice(-8);
+  if (recent.some((m) => /auren-gh-|^### gh-/m.test(m.content || ""))) return true;
+  const last = [...messages].reverse().find((m) => m.role === "user" && !m.hidden);
+  const t = (last?.content || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (/git ?hub|repo|commit|pull request|\bpr\b|\brama\b|branch|\bpush\b|\bsube\b|\bsubir\b/.test(t)) return true;
+  return ghRepoCache.some((r) => {
+    const short = r.full_name.split("/")[1].toLowerCase();
+    return short.length >= 4 && t.includes(short);
+  });
+}
 function ghPrompt() {
-  if (!state.connected) return "";
+  if (!ghRelevant()) return "";
   const names = ghRepoCache
-    .slice(0, 40)
-    .map((r) => r.full_name + " (" + (r.default_branch || "main") + ")")
+    .slice(0, 25)
+    .map((r) => r.full_name)
     .join(", ");
   return (
-    "\n\nGITHUB CONECTADO" +
-    (state.githubLogin ? " (cuenta: " + state.githubLogin + ")" : "") +
-    ". Tienes acceso REAL a sus repositorios mediante Internet. NUNCA inventes repositorios, archivos ni resultados: solo existe lo que devuelvan estas herramientas. " +
-    "Escribe un bloque por acción y luego DETENTE; el resultado llegará en el siguiente mensaje:\n" +
-    "```auren-gh-repos\n```\n" +
-    "```auren-gh-list propietario/repo ruta @rama\n```\n" +
-    "```auren-gh-read propietario/repo ruta/archivo @rama\n```\n" +
-    "```auren-gh-find propietario/repo parte-del-nombre\n```\n" +
-    "```auren-gh-search propietario/repo texto-en-el-código\n```\n" +
-    "```auren-gh-branch propietario/repo nueva-rama @rama-base\n```\n" +
-    "```auren-gh-write propietario/repo ruta/archivo @rama -- mensaje del commit\n(contenido completo del archivo)\n```\n" +
-    "```auren-gh-pr propietario/repo @rama-origen @rama-destino -- título\n(descripción)\n```\n" +
-    "Reglas: @rama es opcional (por defecto la rama principal). Lee un archivo antes de modificarlo. gh-write sube un commit con el archivo COMPLETO (también crea archivos nuevos) y el usuario lo confirma. Para no tocar la rama principal crea una rama con gh-branch, sube ahí y abre un gh-pr. No afirmes que subiste algo hasta ver el resultado." +
-    (names ? "\nRepositorios del usuario: " + names + "." : "")
+    "\n\nGITHUB conectado" +
+    (state.githubLogin ? " (" + state.githubLogin + ")" : "") +
+    ". Herramientas REALES con Internet; nunca inventes repos, archivos ni resultados. Escribe un bloque ```auren-gh-ACCIÓN argumentos``` y detente (el resultado llega después). Acciones: repos | list repo ruta | read repo ruta | find repo nombre | search repo texto | branch repo nueva @base | write repo ruta @rama -- mensaje de commit (en las líneas siguientes, el archivo COMPLETO) | pr repo @origen @destino -- título. @rama es opcional. Lee antes de modificar; el usuario confirma cada commit." +
+    (names ? "\nRepos: " + names + "." : "")
   );
 }
 
@@ -146,14 +150,21 @@ async function runGitHubTool(op) {
       case "gh-list":
       case "gh-read": {
         need(p.repo, "Indica propietario/repo.");
-        const branch = p.branches[0] || ghDefaultBranch(p.repo);
+        let branch = p.branches[0] || ghDefaultBranch(p.repo);
         const path = (p.args[0] || "").replace(/^\.\/?$/, "").replace(/^\/+/, "");
-        const r = await ghCall("read", { repo: p.repo, branch, path });
+        let r = await ghCall("read", { repo: p.repo, branch, path }),
+          note = "";
+        const dflt = ghDefaultBranch(p.repo);
+        if (!r.ok && /no encontr/i.test(r.error) && p.branches[0] && p.branches[0] !== dflt && ghRepoCache.some((x) => x.full_name === p.repo)) {
+          r = await ghCall("read", { repo: p.repo, branch: dflt, path });
+          branch = dflt;
+          note = "(la rama «" + branch + "» no existe; usé «" + dflt + "»)\n";
+        }
         if (!r.ok) return "ERROR: " + r.error;
         const res = r.data.result;
         if (Array.isArray(res))
           return (
-            p.repo + "@" + branch + ":/" + path + "\n" +
+            note + p.repo + "@" + branch + ":/" + path + "\n" +
             res
               .map((f) => (f.type === "note" ? "[" + f.name + "]" : (f.type === "dir" ? "carpeta  " : "archivo  ") + f.name + (f.type === "dir" ? "/" : kb(f.size))))
               .join("\n")

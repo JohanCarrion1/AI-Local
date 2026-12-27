@@ -668,7 +668,7 @@ function splitThinking(text) {
 }
 function streamText() {
   const parts = splitThinking(answer);
-  if (parts.answer) return parts.answer;
+  if (parts.answer) return toolChips(parts.answer);
   return parts.open || parts.thinking ? "Pensando…" : answer || progressText();
 }
 function thinkingBlock(text) {
@@ -677,7 +677,7 @@ function thinkingBlock(text) {
   return box;
 }
 function messageContent(text) {
-  const root = Md.render(text);
+  const root = Md.render(toolChips(text));
   Md.wire(root, mdHandlers);
   return root;
 }
@@ -1025,7 +1025,7 @@ function setBusy(value, kind = null) {
     : "";
   if (value)
     busyTimer = setInterval(() => {
-      if (!answer) renderChat();
+      if (!answer) renderChat(true);
     }, 1000);
   $("send").disabled = value || imagePreparing || imageFailed;
   $("attach").disabled = value;
@@ -1860,7 +1860,7 @@ window.receive = (type, data) => {
       };
       operationStatus = labels[data.phase] || "Preparando…";
       updateHeader();
-      if (!answer) renderChat();
+      if (!answer) renderChat(true);
       break;
     }
     case "metrics":

@@ -97,6 +97,14 @@ function takeFiles() {
 }
 
 /* ---------- tools ---------- */
+/* Las llamadas a herramientas no se muestran como bloques de código: se ven como una línea corta. */
+function toolChips(text) {
+  return String(text).replace(
+    /^[ \t]*(`{3,})[ \t]*auren-(gh-[a-z]+)[ \t]*([^\n`]*)\n[\s\S]*?\n?^[ \t]*\1[ \t]*$/gm,
+    (_, f, op, arg) =>
+      "\n\n*🔧 GitHub · " + op.replace(/^gh-/, "") + " " + arg.split(/\s+--\s+/)[0].trim() + "*\n\n",
+  );
+}
 function parseTools(text) {
   const ops = [];
   const re =

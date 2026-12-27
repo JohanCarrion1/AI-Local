@@ -559,6 +559,20 @@ public class InferenceService extends Service {
         this::progress);
     active = model.getString("id");
     activeContext = context;
+    activeVision = model.getBoolean("vision");
+    savedKvTokens = 0;
+    if (!activeVision) {
+      try {
+        java.io.File saved = kvFile();
+        if (saved.isFile()) {
+          progress("context", 0, 1);
+          savedKvTokens = Engine.loadCache(saved.getPath());
+          if (savedKvTokens == 0) saved.delete();
+        }
+      } catch (Throwable ignored) {
+        savedKvTokens = 0;
+      }
+    }
     engineInfo = new JSONObject(Engine.stats());
     activeImageTokens = request.optInt("imageTokens", 256) == 512 ? 512 : 256;
   }
@@ -756,6 +770,38 @@ public class InferenceService extends Service {
         .edit()
         .putString("usage_" + active + "_" + activeContext, metrics.toString())
         .apply();
+    if (!activeVision && !measured.optBoolean("cancelled") && !closing) saveKv(measured);
+  }
+
+  private boolean activeVision;
+  private int savedKvTokens;
+
+  private java.io.File kvFile() {
+    java.io.File dir = new java.io.File(getCacheDir(), "kv");
+    dir.mkdirs();
+    return new java.io.File(dir, active.replaceAll("[^A-Za-z0-9._-]", "_") + "-" + activeContext + ".bin");
+  }
+
+  /** Keeps one saved conversation prefix, so reopening the app resumes instead of re-reading it. */
+  private void saveKv(JSONObject measured) {
+    try {
+      int total = measured.optInt("promptTokens") + measured.optInt("generatedTokens");
+      if (total < 64 || Math.abs(total - savedKvTokens) < 48) return;
+      java.io.File target = kvFile(), temp = new java.io.File(target.getPath() + ".tmp");
+      int saved = Engine.saveCache(temp.getPath());
+      if (saved <= 0) {
+        temp.delete();
+        return;
+      }
+      java.io.File[] others = target.getParentFile().listFiles();
+      if (others != null)
+        for (java.io.File other : others)
+          if (!other.equals(temp) && !other.equals(target)) other.delete();
+      if (target.exists()) target.delete();
+      if (temp.renameTo(target)) savedKvTokens = saved;
+      else temp.delete();
+    } catch (Throwable ignored) {
+    }
   }
 
   @Override
