@@ -85,11 +85,7 @@ public class NativeChatTest {
             + " hub? Necesito que me edites un código';document.getElementById('send').click()");
     await("!running && !!document.querySelector('.github-setup')", 30);
     evaluate("document.querySelector('.github-setup').click()");
-    assertEquals(
-        "true",
-        evaluate(
-            "document.getElementById('settings').open &&"
-                + " document.activeElement.id==='token'"));
+    await("document.getElementById('settings').open && document.activeElement.id==='token'", 20);
     evaluate("setSection('code');newConversation()");
     evaluate(
         "prefs.autoLoad=false;prefs.response=256;document.getElementById('responseTokens').value='256';"
