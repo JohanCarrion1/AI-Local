@@ -32,7 +32,7 @@ function ghPrompt() {
   return (
     "\n\nGITHUB conectado" +
     (state.githubLogin ? " (" + state.githubLogin + ")" : "") +
-    ". Herramientas REALES con Internet; nunca inventes repos, archivos ni resultados. Escribe un bloque ```auren-gh-ACCIÓN argumentos``` y detente (el resultado llega después). Acciones: repos | list repo ruta | read repo ruta | find repo nombre | search repo texto | branch repo nueva @base | write repo ruta @rama -- mensaje de commit (en las líneas siguientes, el archivo COMPLETO) | pr repo @origen @destino -- título. @rama es opcional. Lee antes de modificar; el usuario confirma cada commit." +
+    ". Herramientas REALES con Internet; nunca inventes repos, archivos ni resultados. Escribe un bloque ```auren-gh-ACCIÓN argumentos``` y detente (el resultado llega después). Acciones: repos | list repo . @rama (raíz) | list repo ruta @rama | read repo ruta | find repo nombre | search repo texto | branch repo nueva @base | write repo ruta @rama -- mensaje de commit (en las líneas siguientes, el archivo COMPLETO) | pr repo @origen @destino -- título. @rama es opcional. Lee antes de modificar; el usuario confirma cada commit." +
     (names ? "\nRepos: " + names + "." : "")
   );
 }
@@ -151,16 +151,20 @@ async function runGitHubTool(op) {
       case "gh-read": {
         need(p.repo, "Indica propietario/repo.");
         let branch = p.branches[0] || ghDefaultBranch(p.repo);
-        const path = (p.args[0] || "").replace(/^\.\/?$/, "").replace(/^\/+/, "");
+        // A bare default branch in a list request means the root. Use ./main for a folder.
+        const root = op.op === "gh-list" && !p.branches.length && p.args.length === 1 &&
+          p.args[0] === branch;
+        const path = (root ? "" : p.args[0] || "").replace(/^\.\/?$/, "").replace(/^\/+/, "");
         let r = await ghCall("read", { repo: p.repo, branch, path }),
           note = "";
         const dflt = ghDefaultBranch(p.repo);
         if (!r.ok && /no encontr/i.test(r.error) && p.branches[0] && p.branches[0] !== dflt && ghRepoCache.some((x) => x.full_name === p.repo)) {
           r = await ghCall("read", { repo: p.repo, branch: dflt, path });
+          note = "(No se encontró la ruta en «" + branch + "». Consulté «" + dflt + "».)\n";
           branch = dflt;
-          note = "(la rama «" + branch + "» no existe; usé «" + dflt + "»)\n";
         }
-        if (!r.ok) return "ERROR: " + r.error;
+        if (!r.ok) return "ERROR al consultar " + p.repo + "@" + branch + ":/" + path +
+          ". " + r.error + " No concluyas que el repositorio no existe. Verifica la ruta y la rama.";
         const res = r.data.result;
         if (Array.isArray(res))
           return (

@@ -28,6 +28,33 @@ public class WindowRegression {
     String limit = Engine.stats();
     if (!limit.contains("\"finishReason\":\"length\"") || number(limit, "generatedTokens") != 1)
       throw new AssertionError("Missing limit reason: " + limit);
+    var root = java.nio.file.Files.createTempDirectory("auren-resume").toFile();
+    var cache = new ConversationCache(root);
+    cache.select("A", "weights", 512, true);
+    String question = "Answer with only the number: 2+2=";
+    String answer = ask(roles, new String[] {system, question}, 16);
+    int prompt = number(Engine.stats(), "promptTokens");
+    cache.save();
+    cache.select("B", "weights", 512, false);
+    ask(roles, new String[] {system, "Name a fruit."}, 16);
+    if (number(Engine.stats(), "cachedTokens") != 0) throw new AssertionError("Mixed sessions");
+    cache.save();
+    Engine.unload();
+    Engine.loadNative(args[0], "", 2, 512, null);
+    cache = new ConversationCache(root);
+    cache.select("A", "weights", 512, true);
+    ask(new String[] {"system", "user", "assistant", "user"},
+        new String[] {system, question, answer, "And 3+3?"}, 16);
+    if (number(Engine.stats(), "cachedTokens") < prompt - 1)
+      throw new AssertionError("Cold resume lost the prefix: " + Engine.stats());
+    System.out.println("RESUME_OK " + Engine.stats());
+    cache.forget("A");
+    cache.select("A", "weights", 512, false);
+    ask(roles, new String[] {system, question}, 16);
+    if (number(Engine.stats(), "cachedTokens") != 0) throw new AssertionError("Forgotten chat");
+    cache.forget("");
+    new java.io.File(root, "kv").delete();
+    root.delete();
     String copied =
         ask(
             roles,

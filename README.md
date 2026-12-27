@@ -22,7 +22,7 @@ El perfil al pie del menú despliega los ajustes: nombre local, tema oscuro/clar
 
 El historial se guarda en el almacenamiento local del WebView. No se sincroniza con cuentas externas y se elimina si se borran los datos de la app. Eliminar una conversación o todo el historial requiere confirmación; los modelos descargados y el token de GitHub se conservan. Solo hay una generación activa; cambiar de conversación o borrarla se bloquea mientras responde para evitar mezclar mensajes.
 
-La carga muestra el progreso de los pesos y la preparación del contexto. Antes del primer token se muestra el procesamiento del mensaje y el tiempo transcurrido. Los errores de inferencia y las respuestas vacías quedan visibles con Reintentar; el mensaje enviado se conserva sin duplicarlo. Si Android interrumpe una respuesta, al reabrir se permite reintentar. El compositor no incluye una advertencia fija; las estadísticas son opcionales desde el perfil.
+La carga muestra el progreso de los pesos y la preparación del contexto. Mientras se prepara la respuesta, el chat muestra el estado sin contadores. Las estadísticas se pueden activar en el perfil. Los errores de inferencia y las respuestas vacías quedan visibles con Reintentar; el mensaje enviado se conserva sin duplicarlo. Si Android interrumpe una respuesta, al reabrir se permite reintentar. El compositor no incluye una advertencia fija; las estadísticas son opcionales desde el perfil.
 
 ## Segundo plano y velocidad
 
@@ -267,3 +267,10 @@ Se añaden Qwen3 30B‑A3B, Qwen3‑Coder 30B‑A3B, QwQ 32B, DeepSeek‑R1 Dist
 ### Prompt fijo y corto (2.14.3)
 
 El mensaje de sistema que construye la app ya no cambia según la pregunta ni arrastra ~170 tokens de texto sobre GitHub en cada chat: la base es fija y corta, y los datos de GitHub solo se añaden (y se mantienen) cuando la conversación trata de GitHub. Así el contexto ya procesado se reutiliza turno tras turno y el modelo deja de inventar «Conectado a GitHub (cuenta: …)».
+
+
+### Reanudación del chat de texto
+
+Al enviar en una conversación cuyo modelo ya no está en RAM, Auren abre el modelo instalado de ese chat y continúa con el mensaje pendiente. El historial se conserva por separado. El motor guarda hasta tres estados recientes en el almacenamiento privado del dispositivo, sin copia de seguridad en la nube. Al borrar la conversación se eliminan sus estados. Si falta espacio, cambia el modelo o se desplaza el contexto durante una respuesta larga, puede ser necesario recalcular parte del historial.
+
+Los chats pueden superar 40 mensajes. Cuando el historial excede el contexto, Auren conserva los turnos recientes para el modelo y busca una referencia anterior por palabras de la pregunta o por una petición del primer mensaje. Es una selección de fragmentos y puede omitir detalles. Las fotos y los archivos de referencia mantienen sus requisitos de contexto.

@@ -233,11 +233,11 @@ public class NativeChatTest {
             > 20);
     java.io.File[] savedKv =
         new java.io.File(
-                InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir(), "kv")
+                InstrumentationRegistry.getInstrumentation().getTargetContext().getNoBackupFilesDir(), "kv")
             .listFiles();
     assertTrue(
         "The conversation prefix must be saved so reopening resumes quickly",
-        savedKv != null && savedKv.length == 1 && savedKv[0].length() > 0);
+        savedKv != null && savedKv.length >= 1 && savedKv[0].length() > 0);
     assertFalse(activity().isFinishing());
     service.releaseModel();
     long releaseDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);

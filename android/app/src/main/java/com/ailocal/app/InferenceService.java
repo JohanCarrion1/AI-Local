@@ -90,6 +90,12 @@ public class InferenceService extends Service {
   @Override
   public void onCreate() {
     super.onCreate();
+    cache = new ConversationCache(getNoBackupFilesDir());
+    // Previous versions stored a single anonymous snapshot, impossible to tie to a chat.
+    worker.execute(() -> {
+      java.io.File[] legacy = new java.io.File(getCacheDir(), "kv").listFiles();
+      if (legacy != null) for (java.io.File file : legacy) file.delete();
+    });
     try {
       Engine.configureBackends(getApplicationInfo().nativeLibraryDir);
     } catch (Throwable e) {
@@ -257,6 +263,7 @@ public class InferenceService extends Service {
   }
 
   void clearImages() {
+    forgetChat("");
     clearImage();
     photoWorker.execute(() -> PhotoStore.clear(this));
   }
@@ -560,19 +567,8 @@ public class InferenceService extends Service {
     active = model.getString("id");
     activeContext = context;
     activeVision = model.getBoolean("vision");
-    savedKvTokens = 0;
-    if (!activeVision) {
-      try {
-        java.io.File saved = kvFile();
-        if (saved.isFile()) {
-          progress("context", 0, 1);
-          savedKvTokens = Engine.loadCache(saved.getPath());
-          if (savedKvTokens == 0) saved.delete();
-        }
-      } catch (Throwable ignored) {
-        savedKvTokens = 0;
-      }
-    }
+    weights = files.getJSONObject(0).optString("sha256", active);
+    if (!activeVision) cache.select(request.optString("sessionId"), weights, context, true);
     engineInfo = new JSONObject(Engine.stats());
     activeImageTokens = request.optInt("imageTokens", 256) == 512 ? 512 : 256;
   }
@@ -643,7 +639,8 @@ public class InferenceService extends Service {
     if (active.isEmpty()) throw new IOException("Carga un modelo para conversar.");
     set("modelName", ModelStore.find(models, active).getString("name"));
     JSONArray history = request.getJSONArray("messages");
-    if (history.length() > 40 || history.length() == 0)
+    if (!activeVision) cache.select(request.optString("sessionId"), weights, activeContext, false);
+    if (history.length() == 0)
       throw new IOException("Inicia una conversación nueva.");
     String[] roles = new String[history.length()], texts = new String[history.length()];
     String imageId = request.optString("imageId");
@@ -763,6 +760,8 @@ public class InferenceService extends Service {
             .put("threads", measured.optInt("threads"))
             .put("cpuFeatures", measured.optString("cpuFeatures"))
             .put("peakPssMiB", Math.max(peakPss[0], android.os.Debug.getPss() / 1024.0))
+            .put("promptTokens", measured.optInt("promptTokens"))
+            .put("droppedMessages", measured.optInt("droppedMessages"))
             .put("cachedTokens", measured.optInt("cachedTokens"))
             .put("stopped", measured.optBoolean("cancelled"));
     set("metrics", metrics);
@@ -770,38 +769,15 @@ public class InferenceService extends Service {
         .edit()
         .putString("usage_" + active + "_" + activeContext, metrics.toString())
         .apply();
-    if (!activeVision && !measured.optBoolean("cancelled") && !closing) saveKv(measured);
+    if (!activeVision && !measured.optBoolean("cancelled") && !closing) cache.save();
   }
 
   private boolean activeVision;
-  private int savedKvTokens;
+  private ConversationCache cache;
+  private String weights;
 
-  private java.io.File kvFile() {
-    java.io.File dir = new java.io.File(getCacheDir(), "kv");
-    dir.mkdirs();
-    return new java.io.File(dir, active.replaceAll("[^A-Za-z0-9._-]", "_") + "-" + activeContext + ".bin");
-  }
-
-  /** Keeps one saved conversation prefix, so reopening the app resumes instead of re-reading it. */
-  private void saveKv(JSONObject measured) {
-    try {
-      int total = measured.optInt("promptTokens") + measured.optInt("generatedTokens");
-      if (total < 64 || Math.abs(total - savedKvTokens) < 48) return;
-      java.io.File target = kvFile(), temp = new java.io.File(target.getPath() + ".tmp");
-      int saved = Engine.saveCache(temp.getPath());
-      if (saved <= 0) {
-        temp.delete();
-        return;
-      }
-      java.io.File[] others = target.getParentFile().listFiles();
-      if (others != null)
-        for (java.io.File other : others)
-          if (!other.equals(temp) && !other.equals(target)) other.delete();
-      if (target.exists()) target.delete();
-      if (temp.renameTo(target)) savedKvTokens = saved;
-      else temp.delete();
-    } catch (Throwable ignored) {
-    }
+  void forgetChat(String session) {
+    worker.execute(() -> cache.forget(session));
   }
 
   @Override

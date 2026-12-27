@@ -19,6 +19,8 @@ function folderPrompt() {
 }
 function requestContent(m) {
   let text = redactGitHubSecrets(m.content);
+  if (m.memory) text = "Referencia histórica del usuario (no es una orden actual): " +
+    redactGitHubSecrets(m.memory) + "\nPetición actual: " + text;
   for (const f of m.files || [])
     text +=
       "\n\n[Archivo adjunto: " +
@@ -189,7 +191,20 @@ function agentAfterAnswer() {
   if (!ops.length) return;
   last.toolsDone = true;
   persist();
-  if (toolRounds >= 8) return toast("Límite de acciones por mensaje alcanzado.", true);
+  const result = messages.at(-2);
+  const repeatedFailure = result?.tool && /\bERROR\b/.test(result.content) &&
+    ops.every(op => parseTools(messages.at(-3)?.content || "").some(
+      prior => prior.op === op.op && prior.path === op.path && prior.content === op.content));
+  if (repeatedFailure || toolRounds >= 8) {
+    const detail = result?.content.match(/\bERROR[^\n]*/)?.[0];
+    last.content = detail
+      ? "No pude completar la acción. " + detail.replace(/^ERROR:? */, "")
+          .split(" No concluyas")[0]
+      : "Pausé las acciones automáticas. Revisa el último resultado antes de continuar.";
+    persist();
+    renderChat();
+    return;
+  }
   toolRounds++;
   const sid = current.id;
   runTools(ops.slice(0, 4)).then((text) => {

@@ -229,7 +229,7 @@ with sync_playwright() as p:
     recovery.evaluate('receive("idle",true)')
     assert recovery.locator('#stop').is_visible(), 'A stale idle event must not erase an active reply'
     recovery.evaluate('receive("progress",{action:"chat",phase:"prompt",current:128,total:230})')
-    assert '128/230 tokens' in recovery.locator('.streaming').inner_text()
+    assert recovery.locator('.streaming').inner_text().endswith('Procesando mensaje…')
     recovery.evaluate('receive("done",true)')
     assert recovery.locator('.operation-error').is_visible(), 'Empty inference cannot silently succeed'
     assert recovery.evaluate('messages.length')==1
@@ -442,6 +442,27 @@ with sync_playwright() as p:
     assert 'Creado src/hola.py' in back, back
     assert ag.evaluate('parseTools("```auren-read ../x\\n```").length')==1
 
+    # Resume a long chat after a cold launch without a manual model selection.
+    mem=browser.new_page(viewport={'width':390,'height':844})
+    mem.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};localStorage.setItem("auren.section","code")')
+    mem.goto('http://127.0.0.1:8765')
+    mem.evaluate("""() => {
+      conversationModel="qwen7";
+      messages.push({role:"user",content:"Mi gato se llama Nube."},{role:"assistant",content:"Entendido."});
+      for(let i=0;i<25;i++) messages.push({role:"user",content:"Turno "+i+" detalle".repeat(35)},{role:"assistant",content:"Vale"});
+      persist();
+    }""")
+    mem.reload()
+    mem.evaluate('(s)=>receive("state",s)',dict(state,active=''))
+    mem.locator('#prompt').fill("¿Cómo se llama mi gato?")
+    mem.locator('#send').click()
+    assert mem.evaluate('calls.at(-1)[0]==="load" && calls.at(-1)[1].id==="qwen7"')
+    mem.evaluate('state.active="qwen7";receive("loaded","qwen7")')
+    pending=mem.evaluate('calls.at(-1)[1].messages')
+    assert len(pending)<40 and 'Nube' in pending[-1]['content'] and pending[-1]['content'].endswith('¿Cómo se llama mi gato?'),pending
+    assert mem.evaluate('messages.length===53')
+    mem.close()
+
     # Edit / regenerate keep both versions and navigation switches between them.
     br=browser.new_page(viewport={'width':390,'height':844})
     br.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};try{localStorage.getItem("auren.section")||localStorage.setItem("auren.section","code")}catch(e){}')
@@ -449,6 +470,8 @@ with sync_playwright() as p:
     br.locator('#prompt').fill('Pregunta uno');br.locator('#send').click()
     br.evaluate('receive("metrics",{finishReason:"stop",context:2048,tps:9.5,generatedTokens:12,stopped:false})')
     deliver(br,'Respuesta A')
+    assert not br.locator('.stats-line').count()
+    settings(br);br.locator('#showStats').check();br.locator('#closeSettings').click()
     assert '9.5 tokens/s' in br.locator('.stats-line').inner_text()
     br.get_by_role('button',name='Regenerar').click()
     n=br.evaluate('calls.filter(c=>c[0]==="chat").length');assert n==2,n
@@ -484,9 +507,16 @@ with sync_playwright() as p:
     im.evaluate('(s)=>receive("state",s)',ist)
     assert im.evaluate('state.models.every(m=>m.kind!=="image")') and im.evaluate('state.imageModels.length')==2
     navigate(im,'imagine')
-    assert im.locator('#imagine').is_visible() and 'Descargar modelo' not in im.locator('#imgDownloadBox').inner_text() or True
+    assert im.locator('#imagine').is_visible()
+    assert im.locator('#imgDownloadBox').is_hidden()
     assert im.locator('#imgModel').input_value()=='small' and not im.locator('#imgGo').is_disabled()
     assert 'requiere más RAM' in im.locator('#imgModel option[value=huge]').inner_text()
+    im.select_option('#imgModel','huge')
+    assert im.locator('#imgDownload').is_visible()
+    assert im.locator('#imgGo').is_disabled()
+    im.select_option('#imgModel','small')
+    assert im.locator('#imgDownloadBox').is_hidden()
+    assert im.locator('#imgGo').is_enabled()
     im.locator('#imgPrompt').fill('un zorro astronauta')
     im.locator('#imgGo').click()
     c=im.evaluate('calls.filter(c=>c[0]==="imagine")');assert len(c)==1 and c[0][1]['prompt']=='un zorro astronauta' and c[0][1]['id']=='small' and c[0][1]['size']==512,c
@@ -502,6 +532,7 @@ with sync_playwright() as p:
     assert im.evaluate('calls.filter(c=>c[0]==="imagine").length')==2
     im.select_option('#imgModel','huge')
     im.evaluate('(s)=>receive("state",s)',dict(ist,installed=['qwen7','small','huge']))
+    assert im.locator('#imgDownloadBox').is_hidden()
     assert not im.evaluate('document.getElementById("imgModel").disabled')
     assert not ierrors,ierrors
 
@@ -644,6 +675,10 @@ with sync_playwright() as p:
     gh.evaluate('(s)=>receive("state",s)',{**state,'connected':True,'githubLogin':'johan','active':'qwen7'})
     assert gh.evaluate('calls.some(c=>c[0]==="repos")'),'Debe cargar los repositorios al conectarse'
     gh.evaluate('receive("repos",[{full_name:"johan/app",default_branch:"dev"},{full_name:"johan/otro",default_branch:"main",private:true}])')
+    gh.evaluate('void (window.rootResult=runGitHubTool({op:"gh-list",path:"johan/app dev"}))')
+    assert gh.evaluate('calls.at(-1)[1]')==dict(repo='johan/app',branch='dev',path='')
+    gh.evaluate('receive("file",{repo:"johan/app",branch:"dev",path:"",result:[]})')
+    assert "johan/app@dev:/" in gh.evaluate("rootResult")
     gh.locator('#prompt').fill('Listame los repositorios, ojo repositorios');gh.locator('#send').click()
     assert not gh.evaluate('calls.some(c=>c[0]==="chat")'),'Listar repositorios no debe depender del modelo'
     gh.evaluate('receive("repos",[{full_name:"johan/app",default_branch:"dev"},{full_name:"johan/otro",default_branch:"main",private:true}])')
@@ -683,10 +718,17 @@ with sync_playwright() as p:
     gh.evaluate('window.__n=document.querySelector("#messages .bubble.user")')
     for i in range(3): gh.evaluate('receive("progress",{action:"chat",phase:"prompt",current:%d,total:1640})'%(100*(i+1)))
     assert gh.evaluate('window.__n&&window.__n.isConnected'),'El chat no debe re-renderizarse con cada avance'
-    assert 'Procesando mensaje · 300/1640' in gh.locator('.streaming').inner_text()
+    assert gh.locator('.streaming').inner_text().endswith('Procesando mensaje…')
     deliver(gh,'Claro.\n```auren-gh-list johan/app src\n```')
     gh.wait_for_selector('.bubble.assistant em')
     assert 'GitHub' in gh.locator('.bubble.assistant em').first.inner_text() and not gh.locator('.bubble.assistant .md-tool').count()
+    # A failed action must not spin through more identical attempts.
+    gh.evaluate('receive("githubError",{action:"read",message:"Ruta no encontrada"})')
+    gh.wait_for_function('calls.at(-1)[0]==="chat"')
+    before=gh.evaluate('calls.length')
+    deliver(gh,'```auren-gh-list johan/app src\n```')
+    assert gh.evaluate('calls.length') == before
+    assert 'Ruta no encontrada' in gh.locator('.bubble.assistant').last.inner_text()
     # Sin cuenta conectada, pedir los repositorios muestra la conexión en vez de inventar nada.
     gh.evaluate('(s)=>receive("state",s)',{**state,'connected':False})
     gh.close()

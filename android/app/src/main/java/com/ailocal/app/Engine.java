@@ -83,6 +83,8 @@ final class Engine {
 
   static native void unload();
 
+  static native void clearCache();
+
   /** Saves the processed prompt prefix (KV cache) to a file; returns its token count or 0. */
   static native int saveCache(String path);
 

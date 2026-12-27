@@ -876,15 +876,6 @@ function renderChat(streamOnly = false) {
                 }
               : () => continueAnswer();
           actions.append(more);
-          b.append(
-            el(
-              "p",
-              "finish-note",
-              m.finishReason === "context"
-                ? "Se alcanzó el contexto de esta respuesta."
-                : "Se alcanzó el límite de texto de esta respuesta.",
-            ),
-          );
         }
         const save = el("button", "quiet", "Guardar como…");
         save.onclick = () => {
@@ -1007,6 +998,7 @@ function renderChat(streamOnly = false) {
   root.scrollTop = follow ? root.scrollHeight : oldTop;
 }
 function progressText() {
+  if (operationKind === "chat") return operationStatus || "Preparando…";
   const seconds = Math.floor((Date.now() - operationStarted) / 1000);
   return (
     (operationStatus || "Preparando…") + (seconds ? " · " + seconds + " s" : "")
@@ -1023,7 +1015,7 @@ function setBusy(value, kind = null) {
       ? "Abriendo modelo…"
       : "Procesando mensaje…"
     : "";
-  if (value)
+  if (value && operationKind !== "chat")
     busyTimer = setInterval(() => {
       if (!answer) renderChat(true);
     }, 1000);
@@ -1081,7 +1073,10 @@ $("send").onclick = () => {
     renderChat();
     return;
   }
-  if (!state.active || !activeAllowed()) {
+  // A cold start can resume the conversation's installed model on Send.
+  const resume = !state.active && messages.length && !attachment &&
+    state.models.find(m => m.id === current.modelId && modelAllowed(m) && state.installed.includes(m.id));
+  if (!resume && (!state.active || !activeAllowed())) {
     openPicker();
     return toast(
       chatSection() === "code"
@@ -1095,7 +1090,7 @@ $("send").onclick = () => {
   continuationRounds = 0;
   toolRounds = 0;
   autoContinue = false;
-  conversationModel = state.active;
+  conversationModel = resume?.id || state.active;
   messages.push({
     role: "user",
     content:
@@ -1107,8 +1102,67 @@ $("send").onclick = () => {
   persist();
   $("prompt").value = "";
   autoSize();
+  if (resume) {
+    resumeAfterLoad = true;
+    beginLoad(resume);
+    return;
+  }
   startChat();
 };
+
+// Preserve the full transcript. Only send the window retained by the last inference,
+// plus an earlier matching exchange when the user refers back to it.
+function chatWindow(photo) {
+  const history = messages.filter(m => !m.githubRequest);
+  const previous = [...history].reverse().find(m => m.role === "assistant" && m.stats)?.stats;
+  const latest = history.at(-1);
+  const compatible = !photo && !current.workspace && previous?.model === state.active &&
+    previous?.context === state.activeContext;
+  let start = compatible ? previous.start || 0 : 0;
+  if (!Number.isInteger(start) || start < 0 || start >= history.length) start = 0;
+  if (!photo && !current.workspace) {
+    // Avoid serializing an entire imported transcript. The engine does the exact token fit.
+    const budget = (state.activeContext || prefs.context) * 4;
+    let chars = 0;
+    for (let i = history.length - 1; i >= start; i--) {
+      chars += history[i].content.length + 16;
+      for (const f of history[i].files || []) chars += f.text.length;
+      if (chars > budget && i < history.length - 2) {
+        start = i + 1;
+        break;
+      }
+    }
+    while (start && start < history.length - 1 && history[start].role !== "user") start++;
+    // Keep the user's actual request alongside the result of a tool call.
+    if (history[start]?.hidden)
+      while (start && (history[start].hidden || history[start].role !== "user")) start--;
+    if (start && latest?.role === "user" && !latest.hidden && !latest.memory) {
+      const normalize = t => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      const query = normalize(latest.content);
+      const words = new Set(query.match(/[a-z0-9_]{4,}/g) || []);
+      const first = /\b(primer mensaje|al principio|al inicio|primero que te dije)\b/.test(query);
+      let best = -1, score = 0;
+      for (let i = 0; i < start; i++) {
+        const m = history[i];
+        if (m.hidden || m.role !== "user") continue;
+        if (first) { best = i; break; }
+        const old = new Set(normalize(m.content).match(/[a-z0-9_]{4,}/g) || []);
+        let n = 0;
+        for (const w of words) if (old.has(w) && !/^(para|como|este|esta|dime|quiero|sobre|puedes|tengo|hace|otra|donde|cuando|antes|recuerdas)$/.test(w)) n++;
+        if (n && n >= score) { score = n; best = i; }
+      }
+      if (best >= 0) {
+        const reply = history[best + 1];
+        latest.memory = history[best].content.slice(0, 320);
+        if (!first && reply?.role === "assistant" && !reply.toolsDone)
+          latest.memory += "\nRespuesta anterior: " + reply.content.slice(0, 240);
+      }
+    }
+  }
+  current.windowStart = start;
+  return history.slice(start);
+}
+
 function startChat() {
   if (running) return;
   if (attachment && messages.at(-1)?.role === "user") {
@@ -1126,6 +1180,8 @@ function startChat() {
         .reverse()
         .find((m) => m.role === "user" && m.image)?.image
     : null;
+  const windowMessages = chatWindow(latestPhoto);
+  lastStats = null;
   persist();
   answer = "";
   finishReason = "";
@@ -1153,13 +1209,11 @@ function startChat() {
           folderPrompt() +
           ghPrompt(),
       },
-      ...messages
-        .filter((m) => !m.githubRequest)
-        .map((m) => ({
-          role: m.role,
-          content: requestContent(m),
-          imageId: m.image?.id,
-        })),
+      ...windowMessages.map((m) => ({
+        role: m.role,
+        content: requestContent(m),
+        imageId: m.image?.id,
+      })),
     ],
   });
 }
@@ -1854,10 +1908,10 @@ window.receive = (type, data) => {
         context: "Preparando contexto…",
         vision: "Cargando visión…",
         image: "Procesando imagen…",
-        prompt:
-          "Procesando mensaje · " + data.current + "/" + data.total + " tokens",
+        prompt: "Procesando mensaje…",
         generate: "Generando respuesta…",
       };
+      if (operationStatus === labels[data.phase]) break;
       operationStatus = labels[data.phase] || "Preparando…";
       updateHeader();
       if (!answer) renderChat(true);
@@ -1866,7 +1920,10 @@ window.receive = (type, data) => {
     case "metrics":
       lastStats = {
         tps: data.tps,
-        tokens: data.generatedTokens,
+        model: state.active,
+        context: state.activeContext,
+        start: (current.windowStart || 0) + (data.droppedMessages || 0),
+        tokens: data.generatedTokens ?? data.tokens,
         promptTokens: data.promptTokens,
         firstTokenMs: data.firstTokenMs,
       };
@@ -1953,7 +2010,7 @@ window.receive = (type, data) => {
             message: operationStopped
               ? "Respuesta detenida. Puedes reintentar el mensaje."
               : parts.thinking
-                ? "El modelo agotó el límite pensando y no llegó a responder. Reintenta o sube el máximo de tokens en Ajustes."
+                ? "El modelo terminó de razonar sin dar una respuesta. Reintenta en modo directo."
                 : "El modelo no devolvió texto. Reintenta el mensaje o vuelve a cargar el modelo.",
           };
         }
@@ -2384,6 +2441,7 @@ $("instructions").oninput = () => {
 };
 $("showStats").onchange = () => {
   prefs.showStats = $("showStats").checked;
+  renderChat();
   savePrefs();
   if (!prefs.showStats) {
     $("chatHint").textContent = "";
@@ -2396,6 +2454,7 @@ $("deleteCurrent").onclick = () => {
     "Eliminar conversación",
     "Se eliminará «" + current.title + "» de este teléfono.",
     () => {
+      command("forgetChat", {sessionId: current.id});
       store.sessions = store.sessions.filter((s) => s.id !== current.id);
       if (!store.sessions.length) store.sessions.push(blankSession());
       current = store.sessions[0];

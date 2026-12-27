@@ -3,7 +3,7 @@
 let lastStats = null;
 let carry = null;
 
-const VERSION_KEYS = ["content", "files", "image", "thinking", "stats", "finishReason", "workspace"];
+const VERSION_KEYS = ["content", "memory", "files", "image", "thinking", "stats", "finishReason", "workspace"];
 function snap(m, i) {
   const s = { tail: messages.slice(i + 1) };
   for (const k of VERSION_KEYS) s[k] = m[k];
@@ -63,6 +63,7 @@ function editMessage(m, i, bubble) {
     ensureVersions(m, i);
     messages.splice(i + 1);
     m.content = text;
+    delete m.memory;
     m.versions.push(snap(m, i));
     m.vi = m.versions.length - 1;
     resend();
@@ -135,7 +136,7 @@ function decorate() {
       again.disabled = running;
       again.onclick = () => regenerate(m, i);
       tools.append(again);
-      const line = statsLine(m.stats);
+      const line = prefs.showStats && statsLine(m.stats);
       if (line) tools.append(el("small", "stats-line", line));
     }
     b.append(tools);

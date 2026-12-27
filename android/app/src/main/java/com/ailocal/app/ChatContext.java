@@ -31,7 +31,7 @@ final class ChatContext {
     }
     // Fixed prefix: identical on every turn so the processed prompt can be reused from the cache.
     String capabilities =
-        "Eres Auren, el asistente local de esta aplicación. Responde en español con precisión."
+        "Eres Auren, el asistente local de esta aplicación. Responde en español con precisión. Atiende la última petición del usuario. Usa el historial solo como referencia y no repitas acciones fallidas sin cambiar el enfoque."
             + " Si el usuario pide un archivo (código, script, página web), entrega el contenido"
             + " completo en un bloque de código con el lenguaje indicado y nombra el archivo con su"
             + " extensión entre comillas invertidas, por ejemplo `admin_store.py`. ";

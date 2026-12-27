@@ -27,7 +27,7 @@ static std::string generation_prefix;
 static float sample_temp=0.7f, sample_top_p=0.9f, sample_min_p=0.0f, sample_repeat=1.05f; static int sample_top_k=40;
 static int generated_tokens = 0;
 static std::string finish_reason = "";
-static int context_shifts = 0, trimmed_tokens = 0;
+static int context_shifts = 0, trimmed_tokens = 0, dropped_messages = 0;
 static double generation_ms = 0;
 static bool compact_kv = false;
 static std::vector<llama_token> prompt_cache;
@@ -171,7 +171,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ailocal_app_Engine_loadConfigured(JNI
 }
 extern "C" JNIEXPORT void JNICALL Java_com_ailocal_app_Engine_generateImage(JNIEnv * e,jclass,jobjectArray roles,jobjectArray texts,jbyteArray rgb,jint width,jint height,jint maxTokens,jobject sink,jobject observer,jint imageIndex,jboolean allowHistoryWindow) {
     if(!ctx) { fail(e,"Selecciona y carga un modelo."); return; }
-    auto started=std::chrono::steady_clock::now(); finish_reason="error"; context_shifts=trimmed_tokens=0; generated_tokens=0; generation_ms=0; reused_tokens=0;
+    auto started=std::chrono::steady_clock::now(); finish_reason="error"; context_shifts=trimmed_tokens=dropped_messages=0; generated_tokens=0; generation_ms=0; reused_tokens=0;
     prompt_ms=image_ms=decode_ms=first_token_ms=0; prompt_tokens=image_tokens=0; reused_image=image_processed=false;
     const int context_size=(int)llama_n_ctx(ctx);
     const int requested_limit=std::max(1,std::min((int)maxTokens,4096));
@@ -254,16 +254,19 @@ extern "C" JNIEXPORT void JNICALL Java_com_ailocal_app_Engine_generateImage(JNIE
     } else {
         int nt=-llama_tokenize(vocab,formatted.data(),n,nullptr,0,true,true);
         if(nt<=0) { fail(e,"No se pudo preparar el mensaje."); return; }
-        if(nt+8>=context_size) {
+        const bool near_full=allowHistoryWindow && rs.size()>3 && nt+context_size/10>=context_size;
+        if(nt+8>=context_size || near_full) {
             if(!allowHistoryWindow) { fail(e,"El archivo y el historial exceden el contexto. Aumenta el contexto o selecciona un fragmento menor del archivo."); return; }
             const int original=nt;
             // Reapply the chat template after dropping old turns. Cutting the
             // formatted token stream would destroy role boundaries.
             const size_t first=!rs.empty() && rs[0]=="system" ? 1 : 0;
-            while(nt+64>=context_size && rs.size()>first+1) {
+            // Make space for several turns at once so the retained prefix stays stable.
+            while(rs.size()>first+1 &&
+                  (nt+context_size/3>=context_size || (rs[first]=="assistant" && rs.size()>first+2))) {
                 if(rs.size()==first+2 && rs[first]=="assistant") {
                     int size=-llama_tokenize(vocab,ts[first].data(),ts[first].size(),nullptr,0,false,true);
-                    int drop=std::max(32,nt-context_size+96);
+                    int drop=std::max(32,nt-context_size+context_size/3+1);
                     if(size>drop+32) {
                         std::vector<llama_token> previous(size);
                         llama_tokenize(vocab,ts[first].data(),ts[first].size(),previous.data(),size,false,true);
@@ -280,6 +283,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ailocal_app_Engine_generateImage(JNIE
             }
             if(nt+8>=context_size) { fail(e,"Contexto completo. Reduce el mensaje o aumenta el contexto en el perfil."); return; }
             trimmed_tokens=std::max(0,original-nt);
+            dropped_messages=count-(int)rs.size();
         }
         std::vector<llama_token> tokens(nt); llama_tokenize(vocab,formatted.data(),n,tokens.data(),nt,true,true);
         // Reuse only the exact token prefix already present in KV, retaining at
@@ -359,6 +363,10 @@ extern "C" JNIEXPORT void JNICALL Java_com_ailocal_app_Engine_generateImage(JNIE
         fail(e,"El modelo terminó sin devolver texto. Reintenta el mensaje o vuelve a cargar el modelo.");
 }
 
+extern "C" JNIEXPORT void JNICALL Java_com_ailocal_app_Engine_clearCache(JNIEnv *,jclass) {
+    clear_cache();
+}
+
 // Persist the processed prompt prefix so a reloaded model resumes a conversation without
 // re-reading it from zero. Text-only, and never after a context shift (KV is no longer exact).
 extern "C" JNIEXPORT jint JNICALL Java_com_ailocal_app_Engine_saveCache(JNIEnv * e,jclass,jstring path) {
@@ -385,6 +393,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_ailocal_app_Engine_stats(JNIEnv * 
         << ",\"cachedTokens\":" << reused_tokens
         << ",\"generatedTokens\":" << generated_tokens
         << ",\"finishReason\":\"" << (cancelled ? "cancelled" : finish_reason) << "\""
+        << ",\"droppedMessages\":" << dropped_messages
         << ",\"contextShifts\":" << context_shifts << ",\"trimmedTokens\":" << trimmed_tokens
         << ",\"threads\":" << thread_count << ",\"promptTokens\":" << prompt_tokens
         << ",\"cpuFeatures\":\"" << cpu_features() << "\""

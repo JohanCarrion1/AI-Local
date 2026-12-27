@@ -822,6 +822,18 @@ public class MainActivity extends Activity {
             });
         return;
       }
+      if (action.equals("forgetChat")) {
+        String session;
+        try {
+          session = new JSONObject(payload).getString("sessionId");
+        } catch (JSONException invalid) {
+          return;
+        }
+        runOnUiThread(() -> {
+          if (inferenceService != null && !session.isEmpty()) inferenceService.forgetChat(session);
+        });
+        return;
+      }
       if (action.equals("clearImage") || action.equals("clearImages")) {
         runOnUiThread(
             () -> {

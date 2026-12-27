@@ -181,7 +181,7 @@ jobs:
           cmake -S android/tests/native -B build/native -DCMAKE_BUILD_TYPE=Release
           cmake --build build/native -j 4
           mkdir -p build/classes
-          javac -d build/classes android/app/src/main/java/com/ailocal/app/Engine.java android/tests/native/VisionRegression.java android/tests/native/CodeRegression.java android/tests/native/WindowRegression.java
+          javac -d build/classes android/app/src/main/java/com/ailocal/app/Engine.java android/app/src/main/java/com/ailocal/app/ConversationCache.java android/tests/native/VisionRegression.java android/tests/native/CodeRegression.java android/tests/native/WindowRegression.java
       - name: Download verified full mobile model
         run: python3 android/tests/download_fixtures.py "$RUNNER_TEMP/auren-fixtures" "${{ matrix.model }}"
       - name: Verify actual vision pixels or generated code on ARM64
