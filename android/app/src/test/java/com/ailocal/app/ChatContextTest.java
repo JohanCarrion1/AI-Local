@@ -34,7 +34,7 @@ public class ChatContextTest {
     assertTrue(system.contains("no hay token"));
     assertTrue(system.contains("Ajustes (perfil) > GitHub"));
     assertTrue(system.contains("Prefiero respuestas breves."));
-    assertTrue(system.contains("La app SÍ integra GitHub"));
+    assertTrue(system.contains("la app SÍ lo integra"));
   }
 
   @Test

@@ -131,7 +131,7 @@ public class NativeChatTest {
         "true",
         evaluate("messages.length===1 && !!document.querySelector('.retry-operation')"));
     evaluate(
-        "newConversation();document.getElementById('prompt').value='Responde solo con el número:"
+        "prefs.creativity='precise';newConversation();document.getElementById('prompt').value='Responde solo con el número:"
             + " 2+2=';document.getElementById('send').click()");
     await("!running", 120);
     assertEquals(
