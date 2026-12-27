@@ -230,18 +230,6 @@ h3 {
   max-width: 520px;
   margin-bottom: 38px;
 }
-.brand-mark {
-  width: 54px;
-  height: 54px;
-  color: var(--accent-text);
-  margin: 0 auto 18px;
-}
-.brand-mark img {
-  width: 100%;
-  height: 100%;
-  stroke: none;
-  border-radius: 17px;
-}
 .wordmark {
   display: flex;
   align-items: center;
@@ -1413,29 +1401,6 @@ dialog.settings-dialog .dialog-heading {
   height: auto;
   overflow: visible;
 }
-.bot-hero {
-  display: flex;
-  justify-content: center;
-  margin: 0 auto 6px;
-}
-.bot-dock {
-  display: none;
-  justify-content: flex-end;
-  padding: 0 6px 2px;
-  height: 0;
-  position: relative;
-  pointer-events: none;
-}
-.bot-dock.show {
-  display: flex;
-}
-.bot-dock .bot {
-  position: absolute;
-  right: 8px;
-  bottom: 0;
-  pointer-events: auto;
-}
-
 .desk { margin:14px 0; padding:14px; border:1px solid var(--border, #8885); border-radius:16px }
 .desk summary { cursor:pointer; font-weight:600; padding:5px 0 }
 .desk[open] summary { margin-bottom:12px }
@@ -1448,27 +1413,65 @@ dialog.settings-dialog .dialog-heading {
 #serverStatus,#pushStatus { display:block; margin-top:10px; overflow-wrap:anywhere }
 #confirmText { max-height:50dvh; white-space:pre-wrap; overflow:auto; overflow-wrap:anywhere }
 
-.milo-cat svg { display: block; }
-.cat-breath, .cat-tail, .cat-eyes { transform-box: fill-box; }
-.cat-breath { transform-origin: bottom; animation: cat-breathe 5s ease-in-out infinite; }
-.cat-tail { transform-origin: left bottom; animation: cat-sway 4s ease-in-out infinite; }
-.cat-eyes { transform-origin: center; animation: cat-blink 5.8s ease-in-out infinite; }
-.cat-gaze { transform: translate(var(--cat-x, 0px), var(--cat-y, 0px)); transition: transform .3s ease-out; }
-.bot-dock .milo-cat { pointer-events: none; }
+#kitten-companion:not([hidden]) {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 8px 3px;
+}
 
-@keyframes cat-breathe {
-  0%, 100% { transform: scaleY(1); }
-  50% { transform: scaleY(1.025); }
+.milo-kitten {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  touch-action: manipulation;
+  cursor: pointer;
 }
-@keyframes cat-sway {
-  0%, 100% { transform: rotate(-4deg); }
-  50% { transform: rotate(12deg); }
+
+.kitten-motion {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: 46% 91%;
+  animation: kitten-rest 4.8s ease-in-out infinite;
 }
-@keyframes cat-blink {
-  0%, 87%, 94%, 100% { transform: scaleY(1); }
-  90%, 91% { transform: scaleY(.12); }
+
+.milo-kitten img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 4px #0005);
 }
+
+.milo-kitten-welcome {
+  width: 154px;
+  height: 162px;
+  margin: 0 auto 14px;
+}
+
+.milo-kitten-compact {
+  width: 50px;
+  height: 52px;
+}
+
+.milo-kitten.responding .kitten-motion {
+  animation-name: kitten-listen;
+  animation-duration: 3.2s;
+}
+
+@keyframes kitten-rest {
+  0%, 100% { transform: rotate(-1deg); }
+  45% { transform: rotate(2deg) scale(1.015, 1.035); }
+  75% { transform: rotate(0deg) scaleY(1.012); }
+}
+
+@keyframes kitten-listen {
+  0%, 100% { transform: rotate(-2deg); }
+  50% { transform: rotate(3deg) scaleY(1.045); }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .cat-breath, .cat-tail, .cat-eyes { animation: none; }
-  .cat-gaze { transform: none; transition: none; }
+  .kitten-motion { animation: none; }
 }

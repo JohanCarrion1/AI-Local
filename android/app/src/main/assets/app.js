@@ -759,25 +759,13 @@ function renderChat(streamOnly = false) {
     follow = root.scrollHeight - root.scrollTop - root.clientHeight < 100,
     oldTop = root.scrollTop;
   root.replaceChildren();
-  root.classList.toggle(
-    "empty-state",
-    !messages.length && !answer && operationKind !== "chat" && !chatFailure,
-  );
-  if (!messages.length && !answer && operationKind !== "chat" && !chatFailure) {
+  const isWelcome = !messages.length && !answer && operationKind !== "chat" && !chatFailure;
+  root.classList.toggle("empty-state", isWelcome);
+  window.MiloCat.syncCompanion(isWelcome, running && operationKind === "chat");
+  if (isWelcome) {
     const welcome = el("div", "welcome");
-    let mark;
-    if (chatSection() === "code" && window.MiloCat) {
-      mark = el("div", "bot-hero");
-      mark.append(window.MiloCat.create(150));
-    } else {
-      mark = el("div", "brand-mark");
-      const brand = el("img", "");
-      brand.src = "milo.png";
-      brand.alt = "";
-      mark.append(brand);
-    }
     welcome.append(
-      mark,
+      window.MiloCat.welcome(),
       el(
         "h1",
         "",

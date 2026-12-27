@@ -1,4 +1,4 @@
-# Milo 2.15.1 · Android y Windows
+# Milo 2.15.2 · Android y Windows
 
 Milo es el nuevo nombre de Nexo. La actualización para Android conserva el paquete `com.ailocal.app`, la firma de desarrollo, las preferencias, los modelos y las conversaciones. El felino angular de grafito y champán identifica ambas ediciones.
 

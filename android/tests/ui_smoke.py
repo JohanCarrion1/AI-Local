@@ -58,7 +58,7 @@ with sync_playwright() as p:
     settings(page)
     page.locator('#displayName').fill('<img src=x onerror=alert(1)>')
     assert page.locator('#messages h1 img').count() == 0
-    assert page.locator('.bot-hero .bot svg').count()==1 and not page.locator('.brand-mark').count()
+    assert page.locator('.welcome .milo-kitten img').count()==1
     page.locator('#displayName').fill('Johan')
     page.get_by_role('button', name='Violeta', exact=True).click()
     page.select_option('#themeMode', 'light')
@@ -767,22 +767,41 @@ with sync_playwright() as p:
     gh.evaluate('(s)=>receive("state",s)',{**state,'connected':False})
     gh.close()
 
-    # Mascota de Code: aparece en la bienvenida de Code y se mueve; Chat conserva el logo.
+    # The furry kitten moves on the welcome screen and stays beside an idle chat.
     bot=browser.new_page(viewport={'width':360,'height':760})
     bot.add_init_script("localStorage.setItem('auren.section','code');window.Native={command:()=>{}};")
     bot.goto('http://127.0.0.1:8765')
-    bot.locator('.bot-hero .bot svg').wait_for()
-    assert bot.get_by_role('img',name='El gato de Milo Code').count()==1
-    tail=bot.locator('.bot-hero .cat-tail')
-    first=tail.evaluate('(node)=>getComputedStyle(node).transform')
-    bot.mouse.move(300,100)
-    bot.wait_for_timeout(400)
-    assert first!=tail.evaluate('(node)=>getComputedStyle(node).transform')
-    assert bot.locator('.bot-hero .milo-cat').evaluate("(node)=>node.style.getPropertyValue('--cat-x')")!=''
+    welcome=bot.locator('.welcome .milo-kitten')
+    bot.wait_for_function("document.querySelector('.welcome .milo-kitten img')?.naturalWidth > 0")
+    assert not bot.locator('#kitten-companion').is_visible()
+    get_transform='(node)=>getComputedStyle(node).transform'
+    first=welcome.locator('.kitten-motion').evaluate(get_transform)
+    bot.wait_for_function('first=>getComputedStyle(document.querySelector(".welcome .kitten-motion")).transform!==first',arg=first)
+    welcome.click()
+    assert welcome.locator('img').evaluate('(node)=>node.getAnimations().length === 1')
+    bot.evaluate('(s)=>receive("state",s)',state)
+    bot.locator('#prompt').fill('Hola, Milo')
+    bot.locator('#send').click()
+    kitten=bot.locator('#kitten-companion .milo-kitten')
+    assert kitten.is_visible() and not welcome.count()
+    assert kitten.locator('.kitten-motion').evaluate('(node)=>getComputedStyle(node).animationName')=='kitten-listen'
+    deliver(bot,'Hola, aquí estoy.')
+    assert kitten.is_visible()
+    assert kitten.locator('.kitten-motion').evaluate('(node)=>getComputedStyle(node).animationName')=='kitten-rest'
+    assert kitten.bounding_box()['y']+kitten.bounding_box()['height'] <= bot.locator('#prompt').bounding_box()['y']
     bot.emulate_media(reduced_motion='reduce')
-    assert tail.evaluate('(node)=>getComputedStyle(node).animationName')=='none'
-    bot.evaluate("setSection('chat')");bot.wait_for_timeout(200)
-    assert not bot.locator('.bot-hero').count() and bot.locator('.brand-mark').count()
+    assert kitten.locator('.kitten-motion').evaluate('(node)=>getComputedStyle(node).animationName')=='none'
+    kitten.click()
+    assert kitten.locator('img').evaluate('(node)=>node.getAnimations().length === 0')
+    bot.evaluate("setSection('chat')")
+    assert welcome.is_visible()
+    bot.evaluate('(s)=>receive("state",s)',{**state,'active':'smol'})
+    bot.locator('#prompt').fill('Hola desde Chat')
+    bot.locator('#send').click()
+    deliver(bot,'Hola desde Milo.')
+    assert kitten.is_visible()
+    bot.reload()
+    assert kitten.is_visible()
     bot.close()
 
     # Upgrade migration from the 2.2 single-chat store preserves the original messages.
