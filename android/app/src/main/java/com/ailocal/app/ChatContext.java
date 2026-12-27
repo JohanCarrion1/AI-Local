@@ -8,6 +8,8 @@ final class ChatContext {
   private static final Pattern TOKEN =
       Pattern.compile("github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}");
 
+  private static final Pattern GITHUB = Pattern.compile("(?i)git\\s*hub|repositorio|\\bcommit\\b");
+
   static String redact(String text) {
     return TOKEN.matcher(text == null ? "" : text).replaceAll("[token de GitHub oculto]");
   }
@@ -17,39 +19,22 @@ final class ChatContext {
     JSONObject request = new JSONObject(source.toString());
     JSONArray input = request.getJSONArray("messages"), output = new JSONArray();
     String preferences = "", latestQuestion = "";
+    boolean mentionsGitHub = false;
     for (int i = 0; i < input.length(); i++) {
       if ("system".equals(input.getJSONObject(i).optString("role")))
         preferences += redact(input.getJSONObject(i).optString("content")) + "\n";
-      if ("user".equals(input.getJSONObject(i).optString("role")))
+      if ("user".equals(input.getJSONObject(i).optString("role"))) {
         latestQuestion = input.getJSONObject(i).optString("content");
+        // Once the chat is about GitHub it stays so, keeping the prompt prefix stable.
+        if (GITHUB.matcher(latestQuestion).find()) mentionsGitHub = true;
+      }
     }
+    // Fixed prefix: identical on every turn so the processed prompt can be reused from the cache.
     String capabilities =
-        "Eres Auren, el asistente local de esta aplicación. Responde en español. La app SÍ integra"
-            + " GitHub: conecta un token, lista repositorios, abre archivos y guarda commits con"
-            + " revisión del usuario. Tú analizas el código y propones el contenido actualizado. El"
-            + " usuario puede llevar tu propuesta al editor y confirmar Guardar en GitHub. No"
-            + " afirmes que has leído un repositorio o realizado un commit si la app no lo ha"
-            + " confirmado. No niegues de forma general la integración de GitHub. No pidas tokens"
-            + " en el chat: se introducen en Menú > Conectar a GitHub. "
-            + (configured
-                ? "Estado real: hay una cuenta configurada"
-                    + (login.isEmpty() ? ". " : " (" + redact(login) + "). ")
-                : "Estado real: no hay token ni cuenta de GitHub conectada; guía al usuario para"
-                    + " conectarla para abrir o guardar repositorios. Puedes analizar código"
-                    + " proporcionado sin conexión. ");
-    if (!configured
-        && request.optJSONObject("workspace") == null
-        && !Pattern.compile("(?i)git\\s*hub|repositorio|\\bcommit\\b")
-            .matcher(latestQuestion)
-            .find())
-      capabilities =
-          "Eres Auren, el asistente local de esta aplicación. Responde en español con precisión.";
-    else
-      capabilities += "Menciona la conexión a GitHub solo cuando sea relevante para la solicitud. ";
-    capabilities +=
-        " Si el usuario pide un archivo (código, script, página web), entrega el contenido completo"
-            + " en un bloque de código con el lenguaje indicado y nombra el archivo con su extensión"
-            + " entre comillas invertidas, por ejemplo `admin_store.py`. ";
+        "Eres Auren, el asistente local de esta aplicación. Responde en español con precisión."
+            + " Si el usuario pide un archivo (código, script, página web), entrega el contenido"
+            + " completo en un bloque de código con el lenguaje indicado y nombra el archivo con su"
+            + " extensión entre comillas invertidas, por ejemplo `admin_store.py`. ";
     if (!request.optString("imageId").isEmpty())
       capabilities +=
           " Este turno incluye una imagen real entregada al motor visual. Analiza lo visible y no"
@@ -58,10 +43,24 @@ final class ChatContext {
       capabilities +=
           " Responde de forma breve y directa por defecto; amplía si el usuario lo pide o necesita"
               + " código completo. Evita introducciones repetidas. ";
+    // GitHub details only when the user is actually talking about it, and at the end.
+    String github = "";
+    if (request.optJSONObject("workspace") != null || mentionsGitHub)
+      github =
+          "\nGitHub: la app SÍ lo integra (listar repositorios, leer archivos y subir commits con"
+              + " confirmación del usuario). No afirmes haber leído o subido algo que la app no haya"
+              + " confirmado y no pidas tokens en el chat. "
+              + (configured
+                  ? "Estado real: hay una cuenta configurada"
+                      + (login.isEmpty() ? "." : " (" + redact(login) + ").")
+                  : "Estado real: no hay token ni cuenta de GitHub conectada; se conecta en Ajustes"
+                      + " (perfil) > GitHub.");
     output.put(
         new JSONObject()
             .put("role", "system")
-            .put("content", capabilities + "\nPreferencias del usuario:\n" + preferences));
+            .put(
+                "content",
+                capabilities + "\nPreferencias del usuario:\n" + preferences + github));
     JSONObject workspace = request.optJSONObject("workspace");
     if (workspace != null) {
       String text = redact(workspace.optString("text"));

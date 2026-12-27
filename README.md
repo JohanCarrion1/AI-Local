@@ -1,4 +1,4 @@
-# Auren · Android 2.14.2
+# Auren · Android 2.14.3
 
 Auren es el nuevo nombre de AI Local. Mantiene `com.ailocal.app`, la firma de actualización, los modelos descargados, el historial y los ajustes. Su icono conserva el diseño elegido: tres formas curvas en coral, naranja y dorado, centradas sobre fondo espresso. Incluye recursos adaptativos y una variante monocroma para iconos temáticos y notificaciones.
 
@@ -6,9 +6,9 @@ Asistente Android con inferencia **dentro de la aplicación**, sin Termux, Pytho
 
 ## Instalar
 
-**[Descargar Auren-2.14.2.apk directamente](https://github.com/JohanCarrion1/AI-Local/releases/download/v2.14.2/Auren-2.14.2.apk)**
+**[Descargar Auren-2.14.3.apk directamente](https://github.com/JohanCarrion1/AI-Local/releases/download/v2.14.3/Auren-2.14.3.apk)**
 
-Abre ese archivo `.apk` en un teléfono **Android 8+ de 64 bits (ARM64)** e instálalo sobre la versión anterior. No hace falta descomprimirlo. Android debe identificarlo como **Auren 2.14.2**.
+Abre ese archivo `.apk` en un teléfono **Android 8+ de 64 bits (ARM64)** e instálalo sobre la versión anterior. No hace falta descomprimirlo. Android debe identificarlo como **Auren 2.14.3**.
 
 El antiguo `ai-local-hub-package.zip` era el proyecto Python de escritorio y no se instala en Android; ya no forma parte del repositorio.
 
@@ -263,3 +263,7 @@ Se añaden Qwen3 30B‑A3B, Qwen3‑Coder 30B‑A3B, QwQ 32B, DeepSeek‑R1 Dist
 - **Menos tokens de entrada:** las instrucciones de GitHub solo se añaden cuando la conversación trata de GitHub; los chats normales no las pagan y la caché del prefijo no se rompe.
 - **Scroll estable:** el aviso «Procesando mensaje · n/total» ya no reconstruye todo el chat cada segundo (eso causaba el lag y que el chat volviera arriba).
 - Las llamadas a GitHub se muestran como una línea corta («🔧 GitHub · list repo») en vez de un bloque de código.
+
+### Prompt fijo y corto (2.14.3)
+
+El mensaje de sistema que construye la app ya no cambia según la pregunta ni arrastra ~170 tokens de texto sobre GitHub en cada chat: la base es fija y corta, y los datos de GitHub solo se añaden (y se mantienen) cuando la conversación trata de GitHub. Así el contexto ya procesado se reutiliza turno tras turno y el modelo deja de inventar «Conectado a GitHub (cuenta: …)».

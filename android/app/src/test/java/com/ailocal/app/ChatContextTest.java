@@ -32,7 +32,7 @@ public class ChatContextTest {
     JSONObject result = ChatContext.prepare(request("¿Puedes conectarte a GitHub?"), false, "");
     String system = result.getJSONArray("messages").getJSONObject(0).getString("content");
     assertTrue(system.contains("no hay token"));
-    assertTrue(system.contains("Menú > Conectar a GitHub"));
+    assertTrue(system.contains("Ajustes (perfil) > GitHub"));
     assertTrue(system.contains("Prefiero respuestas breves."));
     assertTrue(system.contains("La app SÍ integra GitHub"));
   }
