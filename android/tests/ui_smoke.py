@@ -58,7 +58,7 @@ with sync_playwright() as p:
     settings(page)
     page.locator('#displayName').fill('<img src=x onerror=alert(1)>')
     assert page.locator('#messages h1 img').count() == 0
-    assert page.locator('.welcome .milo-kitten img').count()==1
+    assert page.locator('.welcome .milo-kitten svg').count()==1
     page.locator('#displayName').fill('Johan')
     page.get_by_role('button', name='Violeta', exact=True).click()
     page.select_option('#themeMode', 'light')
@@ -772,27 +772,33 @@ with sync_playwright() as p:
     bot.add_init_script("localStorage.setItem('auren.section','code');window.Native={command:()=>{}};")
     bot.goto('http://127.0.0.1:8765')
     welcome=bot.locator('.welcome .milo-kitten')
-    bot.wait_for_function("document.querySelector('.welcome .milo-kitten img')?.naturalWidth > 0")
+    welcome.locator('svg').wait_for()
+    bot.wait_for_function("()=>performance.getEntriesByType('resource').some(e=>e.name.endsWith('milo-poses.webp'))")
     assert not bot.locator('#kitten-companion').is_visible()
     get_transform='(node)=>getComputedStyle(node).transform'
-    first=welcome.locator('.kitten-motion').evaluate(get_transform)
-    bot.wait_for_function('first=>getComputedStyle(document.querySelector(".welcome .kitten-motion")).transform!==first',arg=first)
-    welcome.click()
-    assert welcome.locator('img').evaluate('(node)=>node.getAnimations().length === 1')
+    first=welcome.locator('.kitten-tail').evaluate(get_transform)
+    bot.wait_for_function('first=>getComputedStyle(document.querySelector(".welcome .kitten-tail")).transform!==first',arg=first)
+    for action in ['walk','turn','jump','play']:
+        welcome.click()
+        bot.wait_for_function('name=>document.querySelector(".welcome .milo-kitten").dataset.action===name',arg=action)
+        poses=welcome.locator('.kitten-poses')
+        start_frame=poses.evaluate('(node)=>node.style.backgroundPosition')
+        bot.wait_for_function('frame=>document.querySelector(".welcome .kitten-poses").style.backgroundPosition!==frame',arg=start_frame)
+        bot.wait_for_function('()=>!document.querySelector(".welcome .milo-kitten").dataset.action')
     bot.evaluate('(s)=>receive("state",s)',state)
     bot.locator('#prompt').fill('Hola, Milo')
     bot.locator('#send').click()
     kitten=bot.locator('#kitten-companion .milo-kitten')
     assert kitten.is_visible() and not welcome.count()
-    assert kitten.locator('.kitten-motion').evaluate('(node)=>getComputedStyle(node).animationName')=='kitten-listen'
+    assert kitten.locator('.kitten-head').evaluate('(node)=>getComputedStyle(node).animationDuration')=='4.4s'
     deliver(bot,'Hola, aquí estoy.')
     assert kitten.is_visible()
-    assert kitten.locator('.kitten-motion').evaluate('(node)=>getComputedStyle(node).animationName')=='kitten-rest'
+    assert kitten.locator('.kitten-head').evaluate('(node)=>getComputedStyle(node).animationDuration')=='8s'
     assert kitten.bounding_box()['y']+kitten.bounding_box()['height'] <= bot.locator('#prompt').bounding_box()['y']
     bot.emulate_media(reduced_motion='reduce')
-    assert kitten.locator('.kitten-motion').evaluate('(node)=>getComputedStyle(node).animationName')=='none'
+    assert kitten.locator('.kitten-head').evaluate('(node)=>getComputedStyle(node).animationName')=='none'
     kitten.click()
-    assert kitten.locator('img').evaluate('(node)=>node.getAnimations().length === 0')
+    assert kitten.get_attribute('data-action') is None
     bot.evaluate("setSection('chat')")
     assert welcome.is_visible()
     bot.evaluate('(s)=>receive("state",s)',{**state,'active':'smol'})
