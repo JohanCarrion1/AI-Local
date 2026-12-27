@@ -1239,7 +1239,7 @@ public class MainActivity extends Activity {
       if (result != RESULT_OK || data == null) return;
       java.util.List<Uri> uris = new java.util.ArrayList<>();
       if (data.getClipData() != null)
-        for (int i = 0; i < Math.min(5, data.getClipData().getItemCount()); i++)
+        for (int i = 0; i < (pickerPurpose.equals("push") ? data.getClipData().getItemCount() : Math.min(5, data.getClipData().getItemCount())); i++)
           uris.add(data.getClipData().getItemAt(i).getUri());
       else if (data.getData() != null) uris.add(data.getData());
       String session = pickerSessionId, purpose = pickerPurpose;

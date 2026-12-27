@@ -793,8 +793,8 @@ function renderChat(streamOnly = false) {
         "p",
         "",
         chatSection() === "code"
-          ? "Código, depuración y proyectos, en tu teléfono."
-          : "Tus ideas, en tu teléfono.",
+          ? "Código, depuración y proyectos."
+          : "Un lugar para tus ideas.",
       ),
     );
     if (!activeAllowed()) {

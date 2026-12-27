@@ -29,16 +29,8 @@ $release = $null
 $asset = $null
 $releases = Invoke-RestMethod 'https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=20'
 foreach ($rel in $releases) {
-  if ($rel.draft -or $rel.prerelease) { continue }
-  $candidate = $rel.assets | Where-Object { $_.name -match '(win|windows)-(cpu|avx2)-x64\.zipCompress-Archive -Path bundle/* -DestinationPath bundle.zip -Force
-dotnet publish Nexo.csproj -c Release -r win-x64 --self-contained true -p:Version=$version -o ../dist
-$exe = "$PWD/../dist/Nexo-$version.exe"
-Move-Item ../dist/Nexo.exe $exe -Force
-$proc = Start-Process $exe -ArgumentList '--smoke' -PassThru
-if (!$proc.WaitForExit(90000)) { $proc.Kill(); throw 'Desktop smoke test timed out' }
-if ($proc.ExitCode -ne 0) { Get-Content "$env:TEMP/nexo-smoke.log" -ErrorAction SilentlyContinue; throw "Desktop smoke test failed $($proc.ExitCode)" }
-Get-FileHash $exe
- -and $_.digest -like 'sha256:*' } | Select-Object -First 1
+  if ($rel.draft) { continue }
+  $candidate = $rel.assets | Where-Object { $_.name -match '(win|windows)-(cpu|avx2)-x64\.zip$' -and $_.digest -like 'sha256:*' } | Select-Object -First 1
   if ($candidate) { $asset=$candidate; $release=$rel; break }
 }
 if ($asset) {
