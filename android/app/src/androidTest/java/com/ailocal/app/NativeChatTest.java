@@ -102,7 +102,9 @@ public class NativeChatTest {
             + " tal';document.getElementById('send').click()");
     await("!running", 120);
     assertEquals(
-        "true", evaluate("messages.some(m=>m.role==='assistant' && m.content.trim().length>0)"));
+        "greeting: " + evaluate("JSON.stringify(messages)"),
+        "true",
+        evaluate("messages.some(m=>m.role==='assistant' && m.content.trim().length>0)"));
     assertEquals("false", evaluate("!!chatFailure"));
 
     // More than n_batch=128 input tokens previously caused a native assertion/abort.
@@ -111,6 +113,7 @@ public class NativeChatTest {
             + " ¿cuánto es 2+2?';document.getElementById('send').click()");
     await("!running", 180);
     assertEquals(
+        "long prompt: " + evaluate("JSON.stringify(messages.map(m=>[m.role,m.content.slice(0,80)]))"),
         "true",
         evaluate(
             "messages.length===2 && messages[1].role==='assistant' &&"
@@ -123,13 +126,17 @@ public class NativeChatTest {
             + " '.repeat(1500);document.getElementById('send').click()");
     await("!running && !!chatFailure", 30);
     assertEquals(
-        "true", evaluate("messages.length===1 && !!document.querySelector('.retry-operation')"));
+        "context error: " + evaluate("JSON.stringify([messages.length,!!chatFailure,document.body.innerText.slice(0,300)])"),
+        "true",
+        evaluate("messages.length===1 && !!document.querySelector('.retry-operation')"));
     evaluate(
         "newConversation();document.getElementById('prompt').value='Responde solo con el número:"
             + " 2+2=';document.getElementById('send').click()");
     await("!running", 120);
     assertEquals(
-        "true", evaluate("messages.some(m=>m.role==='assistant' && m.content.includes('4'))"));
+        "2+2: " + evaluate("JSON.stringify(messages.map(m=>[m.role,m.content.slice(0,160)]))"),
+        "true",
+        evaluate("messages.some(m=>m.role==='assistant' && m.content.includes('4'))"));
     InferenceService service =
         ((InferenceService.LocalBinder)
                 serviceRule.bindService(new Intent(activity(), InferenceService.class)))
