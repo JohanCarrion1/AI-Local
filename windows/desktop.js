@@ -18,7 +18,7 @@
  const openServer=()=>{if(!$("settings").open)openSettings();$("serverGroup").scrollIntoView();};
  w.addEventListener("message",({data:{type,data}})=>{
    if(type==="apiResult"){wait.get(data.id)?.(data);wait.delete(data.id);return;}
-   if(type==="account"){account=data;refresh();return;}
+   if(type==="account"){account=data;refresh();if(recoveringPending)applyInference({active:"",job:{}});return;}
    if(type==="configure")return openServer();
    if(type==="gguf"){
      engine=data;endpoint=data;serverLabel();renderChat();updateHeader();toast("Modelo listo.");return;

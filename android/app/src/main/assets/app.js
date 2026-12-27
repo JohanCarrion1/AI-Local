@@ -166,7 +166,7 @@ $("responseTokens").value = String(prefs.response);
 function savePrefs() {
   try {
     localStorage.setItem("preferences.v1", JSON.stringify(prefs));
-    $("settingsStatus").textContent = "Guardado en este teléfono.";
+    $("settingsStatus").textContent = "Guardado en este dispositivo.";
     return true;
   } catch (_) {
     $("settingsStatus").textContent =
@@ -1083,7 +1083,7 @@ $("send").onclick = () => {
   // A cold start can resume the conversation's installed model on Send.
   const resume = !remoteModel() && !state.active && messages.length && !attachment &&
     state.models.find(m => m.id === current.modelId && modelAllowed(m) && state.installed.includes(m.id));
-  if (!resume && (!activeAllowed())) {
+  if (!resume && !activeAllowed()) {
     openPicker();
     return toast(
       chatSection() === "code"
@@ -1555,7 +1555,7 @@ function renderModels() {
         el(
           "p",
           "usage-result",
-          "Último chat en este teléfono · " +
+          "Último chat en este dispositivo · " +
             used.context +
             " de contexto · " +
             used.tokens +
@@ -1841,8 +1841,8 @@ window.receive = (type, data) => {
       $("connection").textContent = data.connected
         ? "Cuenta configurada" +
           (data.githubLogin ? ": " + data.githubLogin : "") +
-          " · token cifrado en este teléfono"
-        : "Sin cuenta conectada. Añade un token para abrir tus repositorios. Se cifra en este teléfono.";
+          " · token cifrado en este dispositivo"
+        : "Sin cuenta conectada. Añade un token para abrir tus repositorios. Se cifra en este dispositivo.";
       $("connect").disabled = false;
       $("disconnect").disabled = !data.connected;
       if (data.connected && !was) command("repos");

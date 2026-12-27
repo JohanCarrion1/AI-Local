@@ -11,7 +11,6 @@ sealed partial class Studio {
     readonly RichTextBox console=new(){Dock=DockStyle.Fill,ReadOnly=true,DetectUrls=false,BorderStyle=BorderStyle.None};
     readonly Label caption=new(){Dock=DockStyle.Top,Height=28,Text="  Abre una carpeta para empezar",AutoEllipsis=true};
     readonly TextBox query=new(){Dock=DockStyle.Top,PlaceholderText="Buscar texto en el proyecto ↵"};
-    readonly ComboBox build=new(){Width=305,DropDownStyle=ComboBoxStyle.DropDownList};
     void Log(string msg) {
         if(IsDisposed)return;
         if(console.TextLength>250000)console.Clear();

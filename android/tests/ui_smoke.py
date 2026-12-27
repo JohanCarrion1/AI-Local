@@ -668,6 +668,40 @@ with sync_playwright() as p:
     assert not vision.locator('.message-photo img').count()
     assert not errors, errors
 
+    # A configured server works with no installed model and can be disabled.
+    remote=browser.new_page(viewport={'width':390,'height':844})
+    remote.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};')
+    remote.goto('http://127.0.0.1:8765')
+    remote.evaluate('(s)=>receive("state",s)',dict(state,active='',installed=[],connected=True,githubLogin='demo'))
+    settings(remote)
+    remote.locator('#serverUrl').fill('http://localhost:8080')
+    remote.locator('#probeServer').click()
+    assert remote.evaluate('calls.at(-1)[0]')=='serverModels'
+    remote.evaluate('receive("serverModels",{url:"http://localhost:8080/v1",models:["tiny","coder"]})')
+    remote.select_option('#serverModel','coder')
+    remote.locator('#useServer').click()
+    remote.locator('#closeSettings').click()
+    remote.locator('#prompt').fill('Hola')
+    remote.locator('#send').click()
+    assert remote.evaluate('calls.at(-1)[1].server.model')=='coder'
+    deliver(remote,'Hola de vuelta')
+    settings(remote)
+    remote.locator('#usePhone').click()
+    assert remote.evaluate('remoteModel()===null')
+    remote.evaluate('receive("repos",[{full_name:"demo/app",default_branch:"dev"}])')
+    remote.select_option('#repoSelect','demo/app')
+    remote.evaluate('stageFile("src/app.js","const x = 1;");stageFile("README.md","demo")')
+    remote.locator('#pushMessage').fill('Dos archivos')
+    remote.locator('#reviewPush').click()
+    assert remote.evaluate('calls.at(-1)[1].op')=='review'
+    remote.evaluate('receive("gitDesk",{requestId:calls.at(-1)[1].requestId,parent:"abcde123",review:["Crear app.js","Crear README.md"]})')
+    remote.locator('#confirmYes').click()
+    pushed=remote.evaluate('calls.at(-1)[1]')
+    assert pushed['op']=='push' and pushed['parent']=='abcde123' and len(pushed['files'])==2
+    remote.evaluate('receive("gitDesk",{requestId:calls.at(-1)[1].requestId,message:"Commit creado"})')
+    remote.wait_for_function('!document.querySelector("#stagedFiles").childElementCount')
+    remote.close()
+
     # GitHub real desde el chat: listar repos sin inventar, leer, y subir un commit con confirmación.
     gh=browser.new_page(viewport={'width':390,'height':844})
     gh.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};try{localStorage.setItem("auren.section","code")}catch(e){}')
