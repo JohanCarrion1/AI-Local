@@ -41,7 +41,7 @@ function resend() {
   current.failure = null;
   conversationModel = state.active || conversationModel;
   persist();
-  if (state.active) startChat();
+  if (activeAllowed()) startChat();
   else {
     resumeAfterLoad = true;
     loadDefault();
@@ -184,7 +184,7 @@ openSettings = function (...a) {
 $("exportChats").onclick = () =>
   command("export", {
     format: "raw",
-    content: JSON.stringify({ app: "Auren", version: 1, sessions: store.sessions }, null, 1),
+    content: JSON.stringify({ app: "Nexo", version: 1, sessions: store.sessions }, null, 1),
     title: "auren-chats.json",
     mime: "application/json",
   });

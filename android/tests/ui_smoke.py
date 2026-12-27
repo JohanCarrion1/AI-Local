@@ -431,7 +431,7 @@ with sync_playwright() as p:
     ag.evaluate('receive("metrics",{finishReason:"stop",context:2048,tps:1,stopped:false})')
     deliver(ag,'Voy a crearlo.\n\n```auren-write src/hola.py\nprint("hola")\n```\n')
     assert ag.locator('.md-tool').count()==1
-    ag.get_by_text('Auren quiere escribir un archivo').wait_for()
+    ag.get_by_text('Nexo quiere escribir un archivo').wait_for()
     ag.get_by_role('button',name='Permitir',exact=True).click()
     ag.wait_for_function('calls.some(c=>c[0]==="fs")')
     fs=ag.evaluate('calls.find(c=>c[0]==="fs")[1]')
@@ -566,7 +566,7 @@ with sync_playwright() as p:
     sx.locator('#closePicker').click()
     navigate(sx,'code')
     assert sx.evaluate('section')=='code' and sx.evaluate('current.section')=='code' and sx.evaluate('messages.length')==0
-    assert sx.locator('#activeModel').inner_text()=='Auren Code'
+    assert sx.locator('#activeModel').inner_text()=='Nexo Code'
     sx.locator('#menuToggle').click()
     assert 'pregunta de chat' not in sx.locator('#chatHistory').inner_text()
     sx.keyboard.press('Escape')

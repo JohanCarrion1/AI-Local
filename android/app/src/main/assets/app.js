@@ -70,6 +70,7 @@ function prefModel(sec = chatSection()) {
   return (prefs.defaultModels || {})[sec] || "";
 }
 function activeAllowed() {
+  if (remoteModel()) return true;
   return modelAllowed(state.models.find((m) => m.id === state.active));
 }
 if (!prefs.defaultModels)
@@ -398,18 +399,20 @@ function updateHeader() {
   const usable = modelAllowed(m) ? m : null;
   $("activeModel").textContent =
     currentPage === "chat"
-      ? usable?.name || (chatSection() === "code" ? "Auren Code" : "Auren")
+      ? remoteModel()?.model || usable?.name || (chatSection() === "code" ? "Nexo Code" : "Nexo")
       : currentPage === "library"
         ? "Modelos"
         : "Imágenes";
   $("modelState").textContent =
     operationKind === "load"
       ? operationStatus || "Cargando…"
+      : remoteModel() ? "Servidor · "+new URL(remoteModel().url).host+" ⌄"
       : usable
         ? "En tu dispositivo ⌄"
         : "Elegir modelo ⌄";
 }
 function beginLoad(model) {
+  if(remoteModel() && !running) useDevice();
   if (running) return toast("Hay una respuesta o carga en curso.");
   if ($("modelPicker").open) $("modelPicker").close();
   loadingModelId = model.id;
@@ -444,7 +447,11 @@ function openPicker() {
   renderPicker();
   $("modelPicker").showModal();
 }
-$("modelSwitch").onclick = openPicker;
+$("modelSwitch").onclick = () => {
+  if (!remoteModel()) return openPicker();
+  openSettings();
+  $("serverGroup").scrollIntoView();
+};
 $("closePicker").onclick = () => {
   resumeAfterLoad = false;
   $("modelPicker").close();
@@ -696,7 +703,7 @@ let continuationRounds = 0,
   autoContinue = false;
 function continueAnswer(auto = false) {
   if (running) return;
-  if (!state.active || !activeAllowed()) return openPicker();
+  if (!activeAllowed()) return openPicker();
   const last = messages.at(-1);
   const tail = last?.role === "assistant" ? last.content.slice(-200) : "";
   continuationRounds = auto === true ? continuationRounds + 1 : 0;
@@ -759,13 +766,13 @@ function renderChat(streamOnly = false) {
   if (!messages.length && !answer && operationKind !== "chat" && !chatFailure) {
     const welcome = el("div", "welcome");
     let mark;
-    if (chatSection() === "code" && window.AurenBot) {
+    if (chatSection() === "code" && window.NexoBot) {
       mark = el("div", "bot-hero");
-      mark.append(window.AurenBot.create(150));
+      mark.append(window.NexoBot.create(150));
     } else {
       mark = el("div", "brand-mark");
       const brand = el("img", "");
-      brand.src = "auren-mark.png";
+      brand.src = "nexo.svg";
       brand.alt = "";
       mark.append(brand);
     }
@@ -790,7 +797,7 @@ function renderChat(streamOnly = false) {
           : "Tus ideas, en tu teléfono.",
       ),
     );
-    if (!state.active || !activeAllowed()) {
+    if (!activeAllowed()) {
       const pick = el("button", "welcome-pick", "Elegir modelo");
       pick.onclick = openPicker;
       welcome.append(pick);
@@ -806,7 +813,7 @@ function renderChat(streamOnly = false) {
       }
       const b = el("div", "bubble " + m.role);
       b.messageRef = m;
-      b.append(el("small", "", m.role === "user" ? "Tú" : "Auren"));
+      b.append(el("small", "", m.role === "user" ? "Tú" : "Nexo"));
       if (m.role === "assistant" && m.thinking)
         b.append(thinkingBlock(m.thinking));
       b.append(
@@ -947,7 +954,7 @@ function renderChat(streamOnly = false) {
     if (operationKind === "chat") {
       const b = el("div", "bubble assistant");
       b.append(
-        el("small", "", "Auren"),
+        el("small", "", "Nexo"),
         streamingView(),
       );
       root.append(b);
@@ -980,7 +987,7 @@ function renderChat(streamOnly = false) {
             messages.pop();
             persist();
           }
-          if (state.active) startChat();
+          if (activeAllowed()) startChat();
           else {
             resumeAfterLoad = true;
             loadDefault();
@@ -1074,9 +1081,9 @@ $("send").onclick = () => {
     return;
   }
   // A cold start can resume the conversation's installed model on Send.
-  const resume = !state.active && messages.length && !attachment &&
+  const resume = !remoteModel() && !state.active && messages.length && !attachment &&
     state.models.find(m => m.id === current.modelId && modelAllowed(m) && state.installed.includes(m.id));
-  if (!resume && (!state.active || !activeAllowed())) {
+  if (!resume && (!activeAllowed())) {
     openPicker();
     return toast(
       chatSection() === "code"
@@ -1085,12 +1092,12 @@ $("send").onclick = () => {
     );
   }
   const m = state.models.find((m) => m.id === state.active);
-  if (attachment && !m?.vision)
+  if (attachment && (remoteModel() || !m?.vision))
     return toast("Elige un modelo de visión para interpretar imágenes.", true);
   continuationRounds = 0;
   toolRounds = 0;
   autoContinue = false;
-  conversationModel = resume?.id || state.active;
+  conversationModel = remoteModel() ? conversationModel : resume?.id || state.active;
   messages.push({
     role: "user",
     content:
@@ -1116,13 +1123,13 @@ function chatWindow(photo) {
   const history = messages.filter(m => !m.githubRequest);
   const previous = [...history].reverse().find(m => m.role === "assistant" && m.stats)?.stats;
   const latest = history.at(-1);
-  const compatible = !photo && !current.workspace && previous?.model === state.active &&
+  const compatible = !remoteModel() && !photo && !current.workspace && previous?.model === state.active &&
     previous?.context === state.activeContext;
   let start = compatible ? previous.start || 0 : 0;
   if (!Number.isInteger(start) || start < 0 || start >= history.length) start = 0;
   if (!photo && !current.workspace) {
     // Avoid serializing an entire imported transcript. The engine does the exact token fit.
-    const budget = (state.activeContext || prefs.context) * 4;
+    const budget = (remoteModel() ? prefs.context : state.activeContext || prefs.context) * 4;
     let chars = 0;
     for (let i = history.length - 1; i >= start; i--) {
       chars += history[i].content.length + 16;
@@ -1174,7 +1181,7 @@ function startChat() {
   current.requestId = makeId();
   current.requestWorkspace = workspaceReference(current.workspace);
   const activeModel = state.models.find((m) => m.id === state.active);
-  const latestPhoto = activeModel?.vision
+  const latestPhoto = !remoteModel() && activeModel?.vision
     ? messages
         .slice()
         .reverse()
@@ -1188,6 +1195,7 @@ function startChat() {
   setBusy(true, "chat");
   renderChat();
   command("chat", {
+    server: remoteModel() || undefined,
     requestId: current.requestId,
     sessionId: current.id,
     workspace: current.workspace || undefined,
@@ -1681,7 +1689,7 @@ function applyInference(data) {
     setAttachment(data.selectedImage?.status ? data.selectedImage : null);
   $("unloadModel").disabled = !state.active || data.busy;
   $("backgroundStatus").textContent = data.backgroundRestricted
-    ? "Android está restringiendo el segundo plano. Abre Permisos y batería y elige batería sin restricciones para Auren."
+    ? "Android está restringiendo el segundo plano. Abre Permisos y batería y elige batería sin restricciones para Nexo."
     : state.active
       ? "El modelo se mantiene en segundo plano. Usa la notificación para volver o detener la respuesta."
       : "Al cargar un modelo, la app lo mantiene con una notificación y continúa las respuestas al cambiar de aplicación.";
@@ -1821,7 +1829,7 @@ $("unloadModel").onclick = () => {
 };
 
 window.receive = (type, data) => {
-  if (ghObserve(type, data)) return;
+  if (connectorEvent(type, data) || ghObserve(type, data)) return;
   switch (type) {
     case "state": {
       const was = state.connected;
@@ -1920,7 +1928,7 @@ window.receive = (type, data) => {
     case "metrics":
       lastStats = {
         tps: data.tps,
-        model: state.active,
+        model: remoteModel()?.model || state.active,
         context: state.activeContext,
         start: (current.windowStart || 0) + (data.droppedMessages || 0),
         tokens: data.generatedTokens ?? data.tokens,
@@ -1929,7 +1937,7 @@ window.receive = (type, data) => {
       };
       finishReason = data.finishReason || "";
       operationStopped = !!data.stopped;
-      if (prefs.showStats) {
+      if (prefs.showStats && !remoteModel()) {
         $("chatHint").classList.remove("hidden");
         $("chatHint").textContent =
           data.context +

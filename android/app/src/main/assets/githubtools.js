@@ -1,5 +1,5 @@
 /* GitHub real desde el chat. El modelo pide acciones con bloques ```auren-gh-…```
-   y Auren las ejecuta contra la API de GitHub (con Internet). Nada se inventa:
+   y Nexo las ejecuta contra la API de GitHub (con Internet). Nada se inventa:
    cada resultado vuelve al modelo tal como lo devolvió GitHub. Los cambios
    (commit, rama, pull request) siempre piden confirmación. */
 "use strict";
@@ -32,7 +32,7 @@ function ghPrompt() {
   return (
     "\n\nGITHUB conectado" +
     (state.githubLogin ? " (" + state.githubLogin + ")" : "") +
-    ". Herramientas REALES con Internet; nunca inventes repos, archivos ni resultados. Escribe un bloque ```auren-gh-ACCIÓN argumentos``` y detente (el resultado llega después). Acciones: repos | list repo . @rama (raíz) | list repo ruta @rama | read repo ruta | find repo nombre | search repo texto | branch repo nueva @base | write repo ruta @rama -- mensaje de commit (en las líneas siguientes, el archivo COMPLETO) | pr repo @origen @destino -- título. @rama es opcional. Lee antes de modificar; el usuario confirma cada commit." +
+    ". Herramientas REALES con Internet; nunca inventes repos, archivos ni resultados. Escribe un bloque ```auren-gh-ACCIÓN argumentos``` y detente (el resultado llega después). Acciones: branches/commits/issues/pulls/runs/workflows repo @rama | dispatch repo archivo.yml @rama | repos | list repo . @rama (raíz) | list repo ruta @rama | read repo ruta | find repo nombre | search repo texto | branch repo nueva @base | write repo ruta @rama -- mensaje de commit (en las líneas siguientes, el archivo COMPLETO) | pr repo @origen @destino -- título. @rama es opcional. Para un commit con varios archivos usa varios bloques gh-write juntos. Lee antes de modificar; el usuario confirma cada commit." +
     (names ? "\nRepos: " + names + "." : "")
   );
 }
@@ -116,7 +116,7 @@ function ghApprove(title, lines, preview) {
     const sheet = el("div", "tool-sheet");
     sheet.append(el("strong", "", title), el("code", "tool-path", lines.join("\n")));
     if (preview)
-      sheet.append(el("pre", "tool-preview", preview.slice(0, 900) + (preview.length > 900 ? "\n…" : "")));
+      sheet.append(el("pre", "tool-preview", preview));
     const row = el("div", "tool-row");
     const done = (v) => {
       sheet.remove();
@@ -142,6 +142,13 @@ async function runGitHubTool(op) {
   };
   try {
     switch (op.op) {
+      case "gh-runs": case "gh-branches": case "gh-issues": case "gh-pulls":
+      case "gh-commits": case "gh-workflows": case "gh-dispatch": {
+        const action=op.op.slice(3), branch=p.branches[0]||ghDefaultBranch(p.repo);
+        if(action==="dispatch" && !(await ghApprove("Ejecutar GitHub Actions",[p.repo,branch,p.args[0]]))) return "Cancelado.";
+        const result=await deskCall(action,{repo:p.repo,branch,workflow:p.args[0]});
+        return result.message || result.rows.map(r=>r.title+" "+r.url).join("\n").slice(0,4500) || "Sin resultados";
+      }
       case "gh-repos": {
         const r = await ghCall("repos");
         if (!r.ok) return "ERROR: " + r.error;
@@ -200,10 +207,10 @@ async function runGitHubTool(op) {
         const path = (p.args[0] || "").replace(/^\/+/, "");
         need(path, "Indica la ruta del archivo.");
         const branch = p.branches[0] || ghDefaultBranch(p.repo);
-        const message = p.message || "Cambios desde Auren";
+        const message = p.message || "Cambios desde Nexo";
         if (
           !(await ghApprove(
-            "Auren quiere subir un commit a GitHub",
+            "Nexo quiere subir un commit a GitHub",
             [p.repo + " · rama " + branch, path + " · " + new TextEncoder().encode(op.content || "").length + " B", "«" + message + "»"],
             op.content,
           ))
@@ -229,7 +236,7 @@ async function runGitHubTool(op) {
         const name = p.args[0];
         need(name, "Indica el nombre de la rama nueva.");
         const from = p.branches[0] || ghDefaultBranch(p.repo);
-        if (!(await ghApprove("Auren quiere crear una rama", [p.repo, name + "  (desde " + from + ")"])))
+        if (!(await ghApprove("Nexo quiere crear una rama", [p.repo, name + "  (desde " + from + ")"])))
           return "El usuario rechazó crear la rama.";
         const r = await ghCall("branch", { repo: p.repo, name, from });
         if (!r.ok) return "ERROR: " + r.error;
@@ -241,8 +248,8 @@ async function runGitHubTool(op) {
         const head = p.branches[0],
           base = p.branches[1] || ghDefaultBranch(p.repo);
         need(head, "Indica la rama de origen con @rama.");
-        const title = p.message || "Cambios desde Auren";
-        if (!(await ghApprove("Auren quiere abrir un pull request", [p.repo, head + " → " + base, "«" + title + "»"], op.content)))
+        const title = p.message || "Cambios desde Nexo";
+        if (!(await ghApprove("Nexo quiere abrir un pull request", [p.repo, head + " → " + base, "«" + title + "»"], op.content)))
           return "El usuario rechazó abrir el pull request.";
         const r = await ghCall("pr", { repo: p.repo, head, base, title, body: op.content || "" });
         if (!r.ok) return "ERROR: " + r.error;

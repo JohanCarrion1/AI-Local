@@ -10,7 +10,7 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'"
     />
-    <title>Auren</title>
+    <title>Nexo</title>
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
@@ -31,7 +31,7 @@
           class="model-switch"
           aria-label="Elegir modelo"
         >
-          <strong id="activeModel">Auren</strong
+          <strong id="activeModel">Nexo</strong
           ><span id="modelState"
             >Elegir modelo <span aria-hidden="true">⌄</span></span
           ></button
@@ -199,7 +199,7 @@
       aria-label="Menú principal"
     >
       <div class="drawer-heading">
-        <span class="wordmark">Auren<span class="brand-dot">✦</span></span
+        <span class="wordmark">Nexo<span class="brand-dot">✦</span></span
         ><button id="closeDrawer" class="icon-button" aria-label="Cerrar menú">
           <svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></svg>
         </button>
@@ -389,7 +389,7 @@
         ><label class="switch-row" for="autoWrite"
           ><span
             >Escribir en la carpeta sin preguntar<small
-              >Si está apagado, apruebas cada archivo que Auren cree o cambie.</small
+              >Si está apagado, apruebas cada archivo que Nexo cree o cambie.</small
             ></span
           ><input id="autoWrite" type="checkbox" /></label
         ><label for="responseTokens">Máximo de tokens por respuesta</label
@@ -512,7 +512,7 @@
           Permisos y batería
         </button>
         <small
-          >Si tu teléfono limita Auren, elige batería sin restricciones en sus
+          >Si tu teléfono limita Nexo, elige batería sin restricciones en sus
           ajustes.</small
         >
         <button id="unloadModel" class="quiet" disabled>
@@ -528,6 +528,21 @@
           Eliminar todo el historial
         </button>
       </section>
+      <section class="settings-group" id="serverGroup">
+        <h3>Servidor de IA · llama.cpp</h3>
+        <p class="muted">Usa un servidor compatible con OpenAI para Chat y Code. Localhost apunta a este teléfono. Para otro equipo usa HTTPS.</p>
+        <label for="serverUrl">URL base</label>
+        <input id="serverUrl" type="url" placeholder="http://127.0.0.1:8080" autocapitalize="none" spellcheck="false"/>
+        <button class="secondary" id="probeServer">Probar conexión y buscar modelos</button>
+        <label for="serverModel">Modelo del servidor</label>
+        <select id="serverModel"></select>
+        <small>Al activarlo se enviarán al servidor los mensajes, los archivos de texto y los resultados de herramientas incluidos en el contexto. Para fotos, vuelve al teléfono.</small>
+        <div class="row">
+          <button id="useServer" class="primary" disabled>Usar servidor</button>
+          <button id="usePhone" class="quiet">Usar teléfono</button>
+        </div>
+        <small id="serverStatus" role="status"></small>
+      </section>
       <section class="settings-group" id="githubGroup">
         <h3>GitHub</h3>
         <p class="muted">Conecta tu cuenta con un token para leer, buscar y editar tus repositorios, también los grandes. Necesita Internet.</p>
@@ -536,7 +551,7 @@
             <h2>Tu código, a un paso</h2>
             <p>
               Usa un token de acceso de alcance limitado con permisos de
-              Contents: lectura y escritura en los repositorios que elijas.
+              lectura y escritura de contenido para subir commits. Autoriza Pull requests y Actions si vas a usarlos. La creación de repositorios requiere permisos de administración.
             </p>
             <label for="token">Token de acceso personal</label
             ><input
@@ -562,11 +577,49 @@
               <h2>Espacio de trabajo</h2>
               <button id="repos" class="quiet">Actualizar</button>
             </div>
+            <details class="desk">
+              <summary>Crear repositorio</summary>
+              <input id="newRepoName" placeholder="mi-proyecto" aria-label="Nombre del repositorio"/>
+              <label class="switch-row">Privado <input id="privateRepo" type="checkbox" checked/></label>
+              <button class="secondary" id="makeRepo">Revisar creación</button>
+            </details>
             <label for="repoSelect">Repositorio</label
             ><select id="repoSelect">
               <option value="">Selecciona un repositorio</option></select
             ><label for="branch">Rama</label
-            ><input id="branch" value="main" /><label for="filepath"
+            ><input id="branch" value="main" />
+            <div class="desk-grid">
+              <button data-inspect="branches">Ramas</button><button data-inspect="commits">Commits</button>
+              <button data-inspect="issues">Issues</button><button data-inspect="pulls">Pull requests</button>
+              <button data-inspect="runs">Actions</button><button data-inspect="workflows">Flujos</button>
+            </div>
+            <div id="deskOutput" role="status"></div>
+            <details class="desk">
+              <summary>Ramas, pull requests y Actions</summary>
+              <label for="nextBranch">Nueva rama desde la rama seleccionada</label>
+              <input id="nextBranch" placeholder="feature/mi-cambio"/>
+              <button id="makeBranch" class="secondary">Crear rama</button>
+              <label for="prTarget">Destino del pull request desde la rama seleccionada</label>
+              <input id="prTarget" value="main"/>
+              <input id="prTitle" placeholder="Título del pull request" aria-label="Título del pull request"/>
+              <button id="makePr" class="secondary">Abrir pull request</button>
+              <label for="flowFile">Ejecutar en la rama seleccionada</label>
+              <input id="flowFile" placeholder="android.yml"/>
+              <textarea id="flowInputs" placeholder="Parámetros JSON opcionales" aria-label="Parámetros JSON" rows="2"></textarea>
+              <button id="dispatchFlow" class="secondary">Ejecutar workflow</button>
+            </details>
+            <details class="desk" id="pushPanel">
+              <summary>Subir varios archivos · Push</summary>
+              <p class="muted">Añade texto o código y revisa cada ruta antes de crear un solo commit. Puedes incluir subcarpetas.</p>
+              <button class="secondary" id="pickPush">Elegir archivos del teléfono</button>
+              <button id="newPush" class="quiet">+ Crear archivo</button>
+              <div id="stagedFiles"></div>
+              <label for="pushMessage">Mensaje del commit</label>
+              <input id="pushMessage" placeholder="Describe los cambios"/>
+              <button id="reviewPush" class="primary">Revisar y subir</button>
+              <small id="pushStatus" role="status"></small>
+            </details>
+            <label for="filepath"
               >Ruta del archivo</label
             ><input id="filepath" placeholder="README.md" /><button
               id="read"
@@ -586,6 +639,8 @@
             </small>
             <div id="directory"></div>
             <div id="editorArea" class="hidden">
+              <button id="stageEditor" class="quiet">Añadir al próximo commit</button>
+              <button id="stageDelete" class="quiet">Marcar para eliminar</button>
               <label for="editor">Contenido del archivo</label
               ><textarea
                 id="editor"
@@ -610,7 +665,7 @@
       </section>
       <small id="settingsStatus" role="status"
         >Los ajustes se guardan en este teléfono.</small
-      ><small class="version">Auren · 2.14.4</small>
+      ><small class="version">Nexo · 2.15.0</small>
     </dialog>
     <dialog
       id="modelPicker"
@@ -645,6 +700,7 @@
     <script src="mascot.js"></script>
     <script src="agent.js"></script>
     <script src="githubtools.js"></script>
+    <script src="connectors.js"></script>
     <script src="app.js"></script>
     <script src="branches.js"></script>
     <script src="sections.js"></script>

@@ -1,6 +1,6 @@
 /* Mascota de la sección Code: "Bit", un robot original dibujado en SVG.
    Estados: reposo (flota, parpadea, sigue el dedo con la mirada), escribiendo
-   (mira al cuadro de texto y teclea), pensando (mientras Auren genera) y contento (al tocarlo). */
+   (mira al cuadro de texto y teclea), pensando (mientras Nexo genera) y contento (al tocarlo). */
 (() => {
   "use strict";
   const NS = "http://www.w3.org/2000/svg";
@@ -14,7 +14,7 @@
     raf = 0;
 
   const SVG = `
-<svg viewBox="0 0 160 170" xmlns="${NS}" role="img" aria-label="Bit, la mascota de Auren Code">
+<svg viewBox="0 0 160 170" xmlns="${NS}" role="img" aria-label="Bit, la mascota de Nexo Code">
   <defs>
     <radialGradient id="@glow" cx="50%" cy="50%" r="50%">
       <stop offset="0" stop-color="currentColor" stop-opacity=".55"/>
@@ -225,7 +225,7 @@
   );
   document.addEventListener("visibilitychange", start);
 
-  // Mascota pequeña que acompaña mientras Auren genera en la sección Code.
+  // Mascota pequeña que acompaña mientras Nexo genera en la sección Code.
   let dock = null;
   function updateDock() {
     const stop = document.getElementById("stop");
@@ -265,5 +265,5 @@
     updateDock();
   });
 
-  window.AurenBot = { create };
+  window.NexoBot = { create };
 })();

@@ -145,11 +145,11 @@ public class InferenceService extends Service {
       if (exits.isEmpty()) return generic;
       switch (exits.get(0).getReason()) {
         case ApplicationExitInfo.REASON_LOW_MEMORY:
-          return "Android cerró Auren por memoria baja mientras respondía. Cierra otras apps o"
+          return "Android cerró Nexo por memoria baja mientras respondía. Cierra otras apps o"
               + " usa un modelo más pequeño y reintenta tu mensaje.";
         case ApplicationExitInfo.REASON_CRASH:
         case ApplicationExitInfo.REASON_CRASH_NATIVE:
-          return "Auren se cerró por un error interno mientras respondía. Puedes reintentar tu"
+          return "Nexo se cerró por un error interno mientras respondía. Puedes reintentar tu"
               + " mensaje.";
         case ApplicationExitInfo.REASON_USER_REQUESTED:
         case ApplicationExitInfo.REASON_USER_STOPPED:
@@ -373,7 +373,7 @@ public class InferenceService extends Service {
       status = job.optString("status");
       JSONObject progress = job.optJSONObject("progress");
       phase = progress == null ? "" : progress.optString("phase");
-      modelName = job.optString("modelName", "Auren");
+      modelName = job.optString("modelName", "Nexo");
     }
     String text =
         busy
@@ -388,7 +388,7 @@ public class InferenceService extends Service {
     Notification.Builder notification =
         new Notification.Builder(this, CHANNEL)
             .setSmallIcon(com.ailocal.app.R.drawable.ic_launcher)
-            .setContentTitle("Auren · " + modelName)
+            .setContentTitle("Nexo · " + modelName)
             .setContentText(text)
             .setContentIntent(open)
             .setOngoing(true)
@@ -446,9 +446,39 @@ public class InferenceService extends Service {
     }
   }
 
+  private final LlamaServer server = new LlamaServer();
+
+  private void generateOnServer(JSONObject request) throws Exception {
+    if(request.optBoolean("expectsImage")) throw new IOException("Para fotos utiliza un modelo de visión del teléfono.");
+    set("modelName",request.getJSONObject("server").getString("model"));
+    StringBuilder output=new StringBuilder();
+    long[] last={0};
+    String reason;
+    try {
+      reason=server.chat(request, () -> cancelRequested || closing, piece -> {
+        if (cancelRequested || closing) return;
+        output.append(piece);
+        long now=SystemClock.elapsedRealtime();
+        if(now-last[0]>100) {
+          set("answer",output.toString());
+          publish(false);
+          last[0]=now;
+        }
+      });
+    } catch(Exception e) {
+      if(!cancelRequested) throw new IOException("No se completó la consulta a llama.cpp. "+e.getMessage());
+      reason="cancelled";
+    } finally { set("answer",output.toString()); }
+    if(output.toString().trim().isEmpty() && !cancelRequested)
+      throw new IOException("El servidor no devolvió texto.");
+    set("metrics",new JSONObject().put("finishReason",reason).put("stopped",cancelRequested)
+        .put("tps",0).put("context","Servidor"));
+  }
+
   void stopGeneration() {
     if (busy) {
       cancelRequested = true;
+      server.stop();
       Engine.stop();
     }
   }
@@ -502,10 +532,12 @@ public class InferenceService extends Service {
         () -> {
           try {
             if (closing || cancelRequested) throw new IOException("Ejecución detenida.");
-            if (!engineError.isEmpty()) throw new IOException(engineError);
+            boolean remote = action.equals("chat") && request.has("server");
+            if (!remote && !engineError.isEmpty()) throw new IOException(engineError);
             holdCpu();
             publish(true);
-            if (action.equals("load")) load(request);
+            if (remote) generateOnServer(request);
+            else if (action.equals("load")) load(request);
             else if (action.equals("chat")) generate(request, image, width, height);
             else if (action.equals("delete")) delete(request);
             else if (action.equals("imagine")) imagine(request);
@@ -783,6 +815,7 @@ public class InferenceService extends Service {
   @Override
   public void onDestroy() {
     closing = true;
+    server.stop();
     foreground = false;
     Engine.stop();
     releaseCpu();

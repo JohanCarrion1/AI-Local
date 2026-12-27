@@ -1,18 +1,22 @@
-# Auren · Android 2.14.4
+# Nexo 2.15.0 · Android y Windows
 
-Auren es el nuevo nombre de AI Local. Mantiene `com.ailocal.app`, la firma de actualización, los modelos descargados, el historial y los ajustes. Su icono conserva el diseño elegido: tres formas curvas en coral, naranja y dorado, centradas sobre fondo espresso. Incluye recursos adaptativos y una variante monocroma para iconos temáticos y notificaciones.
+Nexo sustituye a Auren. La actualización para Android conserva el paquete `com.ailocal.app`, la firma de desarrollo, las preferencias, los modelos y las conversaciones. La N entrelazada verde identifica ambas ediciones.
 
-Asistente Android con inferencia **dentro de la aplicación**, sin Termux, Python, Ollama ni servidores. La nueva app nativa se encuentra en `android/`; el antiguo prototipo Python de escritorio se eliminó del repositorio.
+## Instalación
 
-## Instalar
+En [Actions](https://github.com/JohanCarrion1/AI-Local/actions) abre una ejecución completada de Nexo y descomprime el artefacto de tu plataforma. El APK es para Android ARM64 desde Android 8. La aplicación portátil de Windows x64 requiere WebView2 Runtime. Windows puede advertir que el ejecutable no está firmado.
 
-**[Descargar el APK desde la compilación del PR #18](https://github.com/JohanCarrion1/AI-Local/pull/18/checks)**. En GitHub Actions, abre la ejecución de Android APK Build y descarga el artefacto Auren-2.14.4-Android-APK.
+En Windows usa **Modelo → Abrir GGUF local**. La aplicación ejecuta llama-server en una dirección de bucle local con un puerto dinámico y una clave temporal. Cierra el proceso al salir. El GGUF se elige desde el disco. El perfil admite también un servidor propio.
 
-Extrae el archivo del ZIP y abre el `.apk` en un teléfono **Android 8+ de 64 bits (ARM64)** e instálalo sobre la versión anterior. Android debe identificarlo como **Auren 2.14.4**.
+En **Proyecto** puedes abrir una carpeta, buscar texto, editar y guardar archivos. Comparte solo la selección con el chat desde **Modelo**. Para habilitar las herramientas de carpeta del asistente usa el botón + del chat. El menú **Git** usa Git para Windows y las credenciales del equipo. **Ejecutar** necesita el SDK o gestor de cada proyecto. Usa estas funciones solo en proyectos de confianza. Los modelos visuales y la generación de imágenes integrados están disponibles en Android.
 
-El antiguo `ai-local-hub-package.zip` era el proyecto Python de escritorio y no se instala en Android; ya no forma parte del repositorio.
+## Servidor opcional en Chat y Code
 
-Desde 2.1 se usa una clave debug pública y estable para que las siguientes actualizaciones mantengan la firma. Las versiones 2.0 anteriores usaban claves generadas en cada runner: Android puede exigir desinstalarlas antes de instalar 2.1, lo que elimina sus datos y modelos locales. Una publicación de producción debe usar una clave privada diferente. El paquete es `com.ailocal.app`; no reemplaza automáticamente el antiguo prototipo Kivy.
+Perfil → Servidor de IA → introduce la URL base de llama.cpp, prueba la conexión, selecciona un modelo y pulsa Usar servidor. Ejemplo local `http://127.0.0.1:8080`. Se admiten bases terminadas en `/v1` con `GET /models` y `POST /chat/completions` compatibles con OpenAI y sin clave. En Android localhost es el propio teléfono. Para otra máquina usa HTTPS con certificado válido. Android Emulator admite 10.0.2.2. No expongas un servidor sin autenticación a Internet. La conversación activa, el contexto y los resultados de herramientas viajan a la URL elegida. La credencial de GitHub se maneja aparte.
+
+## GitHub
+
+En Perfil conecta un token limitado a los repositorios necesarios. Para subir varios archivos de texto elige repositorio y rama. Abre **Subir varios archivos**, añade archivos o cambios del editor, revisa rutas y confirma. Nexo crea un árbol y un commit, comprueba el padre y avanza la referencia sin forzar. Eliminar archivos requiere marcarlos en el editor y confirmar el commit. También se pueden crear repositorios, ramas y PR, ver commits, issues, PR y ejecuciones recientes, y solicitar flujos con workflow_dispatch. La actualización de flujos, las ramas protegidas y los permisos dependen de GitHub.
 
 ## Interfaz y personalización
 

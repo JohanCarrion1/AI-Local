@@ -1435,3 +1435,15 @@ dialog.settings-dialog .dialog-heading {
   bottom: 0;
   pointer-events: auto;
 }
+
+.desk { margin:14px 0; padding:14px; border:1px solid var(--border, #8885); border-radius:16px }
+.desk summary { cursor:pointer; font-weight:600; padding:5px 0 }
+.desk[open] summary { margin-bottom:12px }
+.desk-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:12px 0 }
+.desk-grid button, #deskOutput button { border:1px solid #8885; border-radius:12px; padding:10px; color:inherit; background:#8881; overflow-wrap:anywhere }
+#deskOutput { display:grid; gap:6px; max-height:280px; overflow:auto; overflow-wrap:anywhere }
+#deskOutput button { text-align:left }
+#stagedFiles article { padding:12px 0; border-bottom:1px solid #8884 }
+#stagedFiles textarea { min-height:110px; font-family:monospace }
+#serverStatus,#pushStatus { display:block; margin-top:10px; overflow-wrap:anywhere }
+#confirmText { max-height:50dvh; white-space:pre-wrap; overflow:auto; overflow-wrap:anywhere }

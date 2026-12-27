@@ -61,8 +61,8 @@ function openMenu() {
   add(
     folderName ? "Quitar carpeta (" + folderName + ")" : "Carpeta de trabajo",
     folderName
-      ? "Auren deja de ver tus archivos"
-      : "Auren podrá leer y escribir dentro de ella",
+      ? "Nexo deja de ver tus archivos"
+      : "Nexo podrá leer y escribir dentro de ella",
     () => command(folderName ? "folderClear" : "folderPick"),
   );
   $("attach").closest(".composebar").parentElement.append(menu);
@@ -110,7 +110,7 @@ function toolChips(text) {
 function parseTools(text) {
   const ops = [];
   const re =
-    /^[ \t]*(`{3,})[ \t]*auren-(list|read|write|mkdir|gh-repos|gh-list|gh-read|gh-find|gh-search|gh-write|gh-branch|gh-pr)[ \t]*([^\n`]*)\n([\s\S]*?)\n?^[ \t]*\1[ \t]*$/gm;
+    /^[ \t]*(`{3,})[ \t]*auren-(list|read|write|mkdir|gh-repos|gh-list|gh-read|gh-find|gh-search|gh-write|gh-branch|gh-pr|gh-runs|gh-workflows|gh-commits|gh-issues|gh-pulls|gh-branches|gh-dispatch)[ \t]*([^\n`]*)\n([\s\S]*?)\n?^[ \t]*\1[ \t]*$/gm;
   let m;
   while ((m = re.exec(text))) {
     const path = m[3].trim().replace(/^["'`]|["'`]$/g, "") || ".";
@@ -137,7 +137,7 @@ function approve(op) {
     const sheet = el("div", "tool-sheet");
     const bytes = new TextEncoder().encode(op.content || "").length;
     sheet.append(
-      el("strong", "", op.op === "write" ? "Auren quiere escribir un archivo" : "Auren quiere crear una carpeta"),
+      el("strong", "", op.op === "write" ? "Nexo quiere escribir un archivo" : "Nexo quiere crear una carpeta"),
       el("code", "tool-path", op.path + (op.op === "write" ? "  ·  " + bytes + " B" : "")),
     );
     if (op.op === "write")
@@ -160,6 +160,22 @@ function approve(op) {
   });
 }
 async function runTools(ops) {
+  if (ops.length>1 && ops.every(op=>op.op==="gh-write")) {
+    const parsed=ops.map(ghParse), first=parsed[0], branch=first.branches[0] || ghDefaultBranch(first.repo);
+    if(!parsed.every(p=>p.repo===first.repo && (p.branches[0]||ghDefaultBranch(p.repo))===branch))
+      return "ERROR: usa el mismo repositorio y rama para todo el commit.";
+    const files=ops.map((op,i)=>{
+      const path=parsed[i].args[0];
+      return {path,text:op.content,sha:ghShas.get(first.repo+"|"+branch+"|"+path)};
+    });
+    try {
+      const saved=await pushBatch({repo:first.repo,branch},files,first.message||"Cambios desde Nexo",
+        async(summary,send)=>await ghApprove("Subir varios archivos",summary,files.map(f=>f.path+"\\n"+f.text).join("\\n"))?send():null);
+      if(!saved)return "El usuario canceló el envío.";
+      files.forEach(f=>ghShas.delete(first.repo+"|"+branch+"|"+f.path));
+      return saved.message+" "+saved.url;
+    } catch(e) { return "ERROR: "+e.message; }
+  }
   const out = [];
   for (const op of ops) {
     const head = "### " + op.op + " " + op.path + "\n";
@@ -207,7 +223,7 @@ function agentAfterAnswer() {
   }
   toolRounds++;
   const sid = current.id;
-  runTools(ops.slice(0, 4)).then((text) => {
+  runTools(ops.every(op=>op.op==="gh-write") ? ops : ops.slice(0, 4)).then((text) => {
     if (current.id !== sid || running) return;
     messages.push({
       role: "user",
