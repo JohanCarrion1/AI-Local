@@ -11,6 +11,7 @@
       content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'"
     />
     <title>Milo</title>
+    <link rel="icon" href="milo.png" type="image/png"/>
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
@@ -252,8 +253,7 @@
     >
       <div class="dialog-heading">
         <div>
-          <span class="eyebrow">PERFIL LOCAL</span>
-          <h2 id="settingsTitle">A tu manera</h2>
+          <h2 id="settingsTitle">Ajustes de Milo</h2>
         </div>
         <button
           id="closeSettings"
@@ -263,16 +263,37 @@
           <svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></svg>
         </button>
       </div>
-      <label for="displayName">Cómo quieres que te llame</label
-      ><input id="displayName" maxlength="40" placeholder="Tu nombre" />
-      <section class="settings-group">
+      <div class="settings-layout">
+        <aside class="settings-index" aria-label="Secciones de ajustes">
+          <label class="sr" for="settingsSearch">Buscar en ajustes</label>
+          <input id="settingsSearch" type="search" placeholder="Buscar en ajustes" />
+          <nav id="settingsNav" aria-label="Categorías"></nav>
+          <p id="settingsNoResults" class="muted" hidden>Sin coincidencias.</p>
+        </aside>
+        <div id="settingsContent" class="settings-content" tabindex="-1">
+      <section class="settings-group" data-settings-panel="profile" data-label="Perfil">
+        <h3>Perfil local</h3>
+        <p class="muted">Tu nombre y las instrucciones de Milo se guardan en este dispositivo.</p>
+        <label for="displayName">Cómo quieres que te llame</label>
+        <input id="displayName" maxlength="40" placeholder="Tu nombre" />
+      </section>
+      <section class="settings-group" data-settings-panel="appearance" data-label="Apariencia">
         <h3>Apariencia</h3>
-        <label for="themeMode">Tema</label
-        ><select id="themeMode">
-          <option value="dark">Oscuro</option>
-          <option value="light">Claro</option>
-          <option value="system">Según el dispositivo</option></select
-        ><label>Color de acento</label>
+        <p class="muted">Ajusta cómo se ven la interfaz y las conversaciones.</p>
+        <div class="visual-setting">
+          <div><strong>Modo de color</strong><small>Elige un modo o sigue el tema del dispositivo.</small></div>
+          <div class="theme-previews" role="group" aria-label="Modo de color">
+            <button type="button" data-theme-choice="system"><span aria-hidden="true"></span>Sistema</button>
+            <button type="button" data-theme-choice="light"><span aria-hidden="true"></span>Claro</button>
+            <button type="button" data-theme-choice="dark"><span aria-hidden="true"></span>Oscuro</button>
+          </div>
+        </div>
+        <div class="visual-setting">
+          <label for="contrastMode"><strong>Alto contraste</strong><small>Refuerza el texto secundario y los bordes.</small></label>
+          <select id="contrastMode"><option value="system">Sistema</option><option value="on">Activado</option><option value="off">Desactivado</option></select>
+        </div>
+        <div class="visual-setting">
+          <div><strong>Acento</strong><small>Color de los controles y elementos resaltados.</small></div>
         <div
           id="colorChoices"
           class="color-choices"
@@ -310,6 +331,22 @@
             title="Neutro"
           ></button>
         </div>
+        </div>
+        <div class="visual-setting">
+          <label for="visualBackground"><strong>Fondo</strong><small>Color de la superficie principal.</small></label>
+          <input id="visualBackground" type="color" />
+        </div>
+        <div class="visual-setting">
+          <label for="visualText"><strong>Primer plano</strong><small>Color principal del texto.</small></label>
+          <input id="visualText" type="color" />
+        </div>
+        <details class="appearance-advanced">
+          <summary>Avanzado</summary>
+          <div class="visual-setting">
+            <label for="chatTextScale"><strong>Tamaño de letra del chat</strong></label>
+            <select id="chatTextScale"><option value="100">Normal</option><option value="112">Grande</option><option value="125">Muy grande</option></select>
+          </div>
+          <button id="resetVisualColors" class="quiet" type="button">Restablecer fondo y texto</button>
         <fieldset class="color-palette">
           <legend>Tu color</legend>
           <div
@@ -365,9 +402,10 @@
             elegirlo.</small
           >
         </fieldset>
+        </details>
       </section>
-      <section class="settings-group">
-        <h3>Modelos por sección</h3>
+      <section class="settings-group" data-settings-panel="models" data-label="Modelos">
+        <h3>Modelos y respuestas</h3>
         <label for="defaultModel">Modelo preferido · Chat</label
         ><select id="defaultModel">
           <option value="">Elegir al conversar</option></select
@@ -419,10 +457,6 @@
           <label for="sMinP">Min-p</label><input id="sMinP" type="number" step="0.01" min="0" max="0.5" />
           <label for="sRepeat">Penalización de repetición</label><input id="sRepeat" type="number" step="0.01" min="1" max="2" />
         </div>
-        <div class="chat-backup">
-          <button id="exportChats" class="quiet" type="button">Exportar chats (.json)</button>
-          <button id="importChats" class="quiet" type="button">Importar chats</button>
-        </div>
         <label for="imageTokens">Lectura de imágenes</label>
         <select id="imageTokens">
           <option value="256">Ágil · menos tiempo y memoria</option>
@@ -441,19 +475,40 @@
           <option value="4096">4096 tokens</option></select
         ><small
           >Se aplica al volver a cargar el modelo. Menos contexto consume menos
-          memoria; visión utiliza al menos 2048 tokens.</small
-        ><label for="instructions">Instrucciones para el asistente</label
+          memoria; visión utiliza al menos 2048 tokens.</small>
+        <label class="switch-row"
+          ><span>Mostrar estadísticas del chat</span
+          ><input id="showStats" type="checkbox"
+        /></label>
+      </section>
+      <section class="settings-group" data-settings-panel="personal" data-label="Personalización">
+        <h3>Personalización</h3>
+        <label for="instructions">Instrucciones para el asistente</label
         ><textarea
           id="instructions"
           rows="3"
           maxlength="4000"
           placeholder="Por ejemplo: responde de forma breve y en español."
-        ></textarea
-        ><label class="switch-row"
-          ><span>Mostrar estadísticas del chat</span
-          ><input id="showStats" type="checkbox"
-        /></label>
+        ></textarea>
       </section>
+      <section class="settings-group" data-settings-panel="mascot" data-label="Mascota">
+        <h3>Mascota</h3>
+        <label class="switch-row"><span>Mostrar a Milo</span><input type="checkbox" id="showMascot" /></label>
+        <label class="switch-row"><span>Animar al gatito<small>Respeta el ajuste de movimiento reducido del dispositivo.</small></span><input type="checkbox" id="animateMascot" /></label>
+      </section>
+      <section class="settings-group" data-settings-panel="keyboard" data-label="Teclado">
+        <h3>Teclado</h3>
+        <label class="switch-row"><span>Enviar con Enter<small>Mayús + Enter añade una línea. El botón Enviar sigue disponible.</small></span><input type="checkbox" id="enterToSend" /></label>
+      </section>
+      <section class="settings-group" data-settings-panel="voice" data-label="Voz">
+        <h3>Voz</h3>
+        <p class="muted">Lee en voz alta la última respuesta con las voces del sistema.</p>
+        <label for="speechRate">Velocidad de lectura</label>
+        <select id="speechRate"><option value="0.8">Lenta</option><option value="1">Normal</option><option value="1.2">Rápida</option></select>
+        <div class="row"><button type="button" id="speakLast" class="secondary">Leer última respuesta</button><button type="button" id="stopSpeaking" class="quiet">Detener</button></div>
+      </section>
+      <section class="settings-group" data-settings-panel="resources" data-label="Recursos" data-android-only>
+        <h3>Recursos del dispositivo</h3>
       <details class="device-settings">
         <summary>Recursos del dispositivo</summary>
         <div class="device">
@@ -503,8 +558,10 @@
           </details>
         </div>
       </details>
-      <section class="settings-group">
-        <h3>Segundo plano</h3>
+      </section>
+      <section class="settings-group" data-settings-panel="notifications" data-label="Notificaciones" data-android-only>
+        <h3>Notificaciones y segundo plano</h3>
+        <button id="notificationSettings" class="secondary" type="button">Abrir notificaciones de Milo</button>
         <p id="backgroundStatus" class="muted">
           Al cargar un modelo, la app continúa las respuestas al cambiar de
           aplicación.
@@ -521,15 +578,23 @@
         </button>
         <small>Conserva el archivo descargado y tus conversaciones.</small>
       </section>
-      <section class="settings-group">
-        <h3>Conversaciones</h3>
+      <section class="settings-group" data-settings-panel="data" data-label="Datos y privacidad">
+        <h3>Datos y privacidad</h3>
+        <p class="muted">Administra el historial local. Las copias JSON contienen el texto de tus conversaciones.</p>
+        <div class="chat-backup">
+          <button id="exportChats" class="quiet" type="button">Exportar chats (.json)</button>
+          <button id="importChats" class="quiet" type="button">Importar chats</button>
+        </div>
+        <button id="archiveCurrent" type="button" class="secondary">Archivar conversación actual</button>
+        <details><summary>Chats archivados</summary><div id="archivedChats"></div></details>
+
         <button id="deleteCurrent" class="quiet danger-text">
           Eliminar conversación actual</button
         ><button id="clearHistory" class="quiet danger-text">
           Eliminar todo el historial
         </button>
       </section>
-      <section class="settings-group" id="serverGroup">
+      <section class="settings-group" data-settings-panel="server" data-label="Servidor de IA" id="serverGroup">
         <h3>Servidor de IA · llama.cpp</h3>
         <p class="muted">Usa un servidor compatible con OpenAI para Chat y Code. Localhost apunta a este teléfono. Para otro equipo usa HTTPS.</p>
         <label for="serverUrl">URL base</label>
@@ -544,7 +609,7 @@
         </div>
         <small id="serverStatus" role="status"></small>
       </section>
-      <section class="settings-group" id="githubGroup">
+      <section class="settings-group" data-settings-panel="github" data-label="GitHub" id="githubGroup">
         <h3>GitHub</h3>
         <p class="muted">Conecta tu cuenta con un token para leer, buscar y editar tus repositorios, también los grandes. Necesita Internet.</p>
           <div class="card">
@@ -664,9 +729,13 @@
             </div>
           </div>
       </section>
+        </div>
+      </div>
+      <footer class="settings-footer">
       <small id="settingsStatus" role="status"
-        >Los ajustes se guardan en este teléfono.</small
-      ><small class="version">Milo · 2.15.4</small>
+        >Los ajustes se guardan en este dispositivo.</small
+      ><small class="version">Milo · 2.15.5</small>
+      </footer>
     </dialog>
     <dialog
       id="modelPicker"
@@ -703,6 +772,7 @@
     <script src="githubtools.js"></script>
     <script src="connectors.js"></script>
     <script src="app.js"></script>
+    <script src="settings.js"></script>
     <script src="branches.js"></script>
     <script src="sections.js"></script>
     <script src="imagine.js"></script>

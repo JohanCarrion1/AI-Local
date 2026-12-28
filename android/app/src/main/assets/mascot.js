@@ -3,6 +3,9 @@
   "use strict";
 
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  let motionEnabled = true;
+  const controllers = [];
+  const blocked = () => !motionEnabled || motion.matches;
   const actions = [
     { name: "walk", duration: 1760 },
     { name: "turn", duration: 1080 },
@@ -180,7 +183,7 @@
     let lastPaint = 0;
 
     function play(now) {
-      if (motion.matches || document.hidden || action || !kitten.getClientRects().length) return;
+      if (blocked() || document.hidden || action || !kitten.getClientRects().length) return;
       action = actions[nextAction];
       nextAction = (nextAction + 1) % actions.length;
       started = now;
@@ -188,7 +191,7 @@
     }
 
     function tick(now) {
-      if (motion.matches || document.hidden || !kitten.getClientRects().length) {
+      if (blocked() || document.hidden || !kitten.getClientRects().length) {
         stop();
         return;
       }
@@ -214,7 +217,7 @@
     }
 
     function start() {
-      if (frame || motion.matches || document.hidden || !kitten.getClientRects().length) return;
+      if (frame || blocked() || document.hidden || !kitten.getClientRects().length) return;
       nextIdle = performance.now() + (placement === "welcome" ? 6000 : 10500);
       frame = requestAnimationFrame(tick);
     }
@@ -226,7 +229,8 @@
     });
     visibility.observe(kitten);
     document.addEventListener("visibilitychange", () => document.hidden ? stop() : start());
-    motion.addEventListener("change", () => motion.matches ? stop() : start());
+    motion.addEventListener("change", () => blocked() ? stop() : start());
+    controllers.push({ start, stop });
     draw(0, null, 0);
     return kitten;
   }
@@ -245,5 +249,9 @@
   window.MiloCat = {
     welcome: () => (welcome ??= create("welcome")),
     syncCompanion,
+    setMotionEnabled(enabled) {
+      motionEnabled = enabled;
+      for (const controller of controllers) enabled ? controller.start() : controller.stop();
+    },
   };
 })();

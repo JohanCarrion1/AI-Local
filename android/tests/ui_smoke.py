@@ -16,16 +16,18 @@ def navigate(page, destination, literal=False):
     if page.evaluate('document.getElementById("settings").open'):
         page.locator('#closeSettings').click()
     if destination == 'github':
-        settings(page)
+        settings(page, 'github')
         return
     if destination == 'chat' and not literal:
         destination = page.evaluate('chatSection()')
     page.locator('#menuToggle').click()
     page.locator(f'#drawer [data-page="{destination}"], #drawer [data-section="{destination}"]').click()
 
-def settings(page):
+def settings(page, panel="profile"):
     page.locator('#menuToggle').click()
     page.locator('#profileButton').click()
+    if panel != 'profile':
+        page.locator(f'#settingsNav [data-target="{panel}"]').click()
 
 def deliver(page, text):
     page.evaluate('(text)=>{receive("answer",text);receive("done",true);}', text)
@@ -60,8 +62,14 @@ with sync_playwright() as p:
     assert page.locator('#messages h1 img').count() == 0
     assert page.locator('.welcome .milo-kitten canvas').count()==1
     page.locator('#displayName').fill('Johan')
+    page.locator('#settingsSearch').fill('acento')
+    assert page.locator('#settingsNav button').count()==1
+    page.locator('#settingsSearch').press('Enter')
+    assert page.locator('[data-settings-panel="appearance"]').is_visible()
+    page.locator('#settingsSearch').fill('')
     page.get_by_role('button', name='Violeta', exact=True).click()
-    page.select_option('#themeMode', 'light')
+    page.locator('.appearance-advanced summary').click()
+    page.locator('[data-theme-choice=light]').click()
     assert page.locator('html').get_attribute('data-mode') == 'light'
     assert page.evaluate('calls.filter(c=>c[0]==="appearance").at(-1)[1].light')
     page.locator('#customAccent').evaluate("e=>{e.value='#0a2244';e.dispatchEvent(new Event('input',{bubbles:true}));}")
@@ -80,10 +88,15 @@ with sync_playwright() as p:
     page.locator('#customAccent').fill('invalid')
     assert page.evaluate('prefs.accent') == '#123abc'
     page.get_by_role('button', name='Naranja', exact=True).click()
-    page.select_option('#themeMode','dark')
+    page.locator('[data-theme-choice=dark]').click()
+    page.select_option('#contrastMode','on')
+    assert page.locator('html').get_attribute('data-high-contrast')=='true'
+    page.select_option('#contrastMode','system')
+    page.locator('#settingsNav [data-target=models]').click()
     page.select_option('#defaultModelCode','qwen7');assert page.evaluate('prefs.defaultModels.code')=='qwen7'
     page.select_option('#contextTokens','2048')
     page.select_option('#responseTokens','1024')
+    page.locator('#settingsNav [data-target=personal]').click()
     page.locator('#instructions').fill('Responde en español, con ejemplos claros.')
     page.locator('#closeSettings').click()
     page.reload()
@@ -154,7 +167,7 @@ with sync_playwright() as p:
     assert not page.locator('#confirm').is_visible()
     page.evaluate('receive("error","No se pudo cargar");receive("done",false);receive("idle",true)')
     assert page.evaluate('messages.length')==2, 'A load failure must not erase a saved conversation'
-    settings(page)
+    settings(page, 'resources')
     page.locator('.device-settings>summary').click()
     assert page.locator('#ramTotal').inner_text()=='7.2 GiB'
     assert page.locator('#ramFree').inner_text()=='3.0 GiB'
@@ -167,7 +180,7 @@ with sync_playwright() as p:
     assert page.evaluate('()=>{state.ram=0;return recommendedModelId()}') is None
 
     # Explicit preferred-model auto-loading is persistent and happens only once per launch.
-    settings(page)
+    settings(page, 'models')
     page.locator('#autoLoad').check()
     page.locator('#closeSettings').click()
     page.reload()
@@ -209,7 +222,7 @@ with sync_playwright() as p:
     assert not page.evaluate('handleBack()')
 
     # Deletion is explicit and does not resurrect a legacy chat on reload.
-    settings(page);page.locator('#clearHistory').click();page.locator('#confirmNo').click()
+    settings(page, 'data');page.locator('#clearHistory').click();page.locator('#confirmNo').click()
     assert page.evaluate('store.sessions.length')==2
     page.locator('#clearHistory').click();page.locator('#confirmYes').click()
     assert page.evaluate('store.sessions.length')==1 and page.locator('.bubble').count()==0
@@ -262,10 +275,10 @@ with sync_playwright() as p:
     recovery.evaluate('receive("idle",true)')
     assert not recovery.evaluate('running')
     navigate(recovery,'chat')
-    settings(recovery);recovery.locator('#showStats').check();recovery.locator('#closeSettings').click()
+    settings(recovery, 'models');recovery.locator('#showStats').check();recovery.locator('#closeSettings').click()
     recovery.evaluate('receive("metrics",{context:1024,tps:3.5,stopped:false})')
     assert recovery.locator('#chatHint').inner_text()=='1024 contexto · 3.5 tokens/s'
-    settings(recovery);recovery.locator('#showStats').uncheck();recovery.locator('#closeSettings').click()
+    settings(recovery, 'models');recovery.locator('#showStats').uncheck();recovery.locator('#closeSettings').click()
     assert not recovery.locator('#chatHint').is_visible()
 
     # Activity/WebView reload attaches to the real native job instead of declaring interruption.
@@ -471,7 +484,7 @@ with sync_playwright() as p:
     br.evaluate('receive("metrics",{finishReason:"stop",context:2048,tps:9.5,generatedTokens:12,stopped:false})')
     deliver(br,'Respuesta A')
     assert not br.locator('.stats-line').count()
-    settings(br);br.locator('#showStats').check();br.locator('#closeSettings').click()
+    settings(br, 'models');br.locator('#showStats').check();br.locator('#closeSettings').click()
     assert '9.5 tokens/s' in br.locator('.stats-line').inner_text()
     br.get_by_role('button',name='Regenerar').click()
     n=br.evaluate('calls.filter(c=>c[0]==="chat").length');assert n==2,n
@@ -673,7 +686,7 @@ with sync_playwright() as p:
     remote.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};')
     remote.goto('http://127.0.0.1:8765')
     remote.evaluate('(s)=>receive("state",s)',dict(state,active='',installed=[],connected=True,githubLogin='demo'))
-    settings(remote)
+    settings(remote, 'server')
     remote.locator('#serverUrl').fill('http://localhost:8080')
     remote.locator('#probeServer').click()
     assert remote.evaluate('calls.at(-1)[0]')=='serverModels'
@@ -685,10 +698,11 @@ with sync_playwright() as p:
     remote.locator('#send').click()
     assert remote.evaluate('calls.at(-1)[1].server.model')=='coder'
     deliver(remote,'Hola de vuelta')
-    settings(remote)
+    settings(remote, 'server')
     remote.locator('#usePhone').click()
     assert remote.evaluate('remoteModel()===null')
     remote.evaluate('receive("repos",[{full_name:"demo/app",default_branch:"dev"}])')
+    remote.locator('#settingsNav [data-target=github]').click()
     remote.select_option('#repoSelect','demo/app')
     remote.evaluate('stageFile("src/app.js","const x = 1;");stageFile("README.md","demo")')
     remote.locator('#pushMessage').fill('Dos archivos')
@@ -772,7 +786,7 @@ with sync_playwright() as p:
     sprite_requests=[]
     bot.on('request',lambda request: sprite_requests.append(request.url)
            if request.resource_type=='image' else None)
-    bot.add_init_script("localStorage.setItem('auren.section','code');window.Native={command:()=>{}};")
+    bot.add_init_script("if(!localStorage.getItem('auren.section'))localStorage.setItem('auren.section','code');window.Native={command:()=>{}};")
     bot.goto('http://127.0.0.1:8765')
     welcome=bot.locator('.welcome .milo-kitten')
     drawing=welcome.locator('canvas')
@@ -810,6 +824,17 @@ with sync_playwright() as p:
     bot.reload()
     assert kitten.is_visible()
     assert not sprite_requests, sprite_requests
+    settings(bot, 'mascot')
+    bot.locator('#showMascot').uncheck()
+    bot.locator('#closeSettings').click()
+    assert not kitten.is_visible()
+    settings(bot, 'data')
+    bot.locator('#archiveCurrent').click()
+    settings(bot, 'data')
+    bot.locator('[data-settings-panel=data] summary').click()
+    assert bot.locator('#archivedChats').get_by_text('Hola desde Chat').is_visible()
+    bot.locator('#archivedChats button').click()
+    assert bot.locator('#archivedChats').get_by_text('No hay chats archivados.').is_visible()
     bot.close()
 
     # Upgrade migration from the 2.2 single-chat store preserves the original messages.

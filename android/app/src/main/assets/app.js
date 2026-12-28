@@ -117,7 +117,7 @@ function blankSession() {
   };
 }
 if (!store.sessions.length) store.sessions.push(blankSession());
-const inSection = (s) => (s.section || "chat") === chatSection();
+const inSection = (s) => !s.archived && (s.section || "chat") === chatSection();
 let current =
   store.sessions.find((s) => s.id === store.currentId && inSection(s)) ||
   store.sessions
@@ -449,8 +449,7 @@ function openPicker() {
 }
 $("modelSwitch").onclick = () => {
   if (!remoteModel()) return openPicker();
-  openSettings();
-  $("serverGroup").scrollIntoView();
+  openSettings("server");
 };
 $("closePicker").onclick = () => {
   resumeAfterLoad = false;
@@ -538,8 +537,7 @@ function sameWorkspace(a, b) {
   );
 }
 function openGitHubSetup(workspace = null) {
-  if (!$("settings").open) openSettings();
-  $("githubGroup").scrollIntoView({ block: "start" });
+  openSettings("github");
   if (!state.connected) $("token").focus();
   else if (workspace) {
     $("branch").value = workspace.branch;
@@ -865,7 +863,7 @@ function renderChat(streamOnly = false) {
           more.onclick =
             m.finishReason === "context"
               ? () => {
-                  openSettings();
+                  openSettings("models");
                   $("contextTokens").focus();
                   toast("Elige un contexto mayor y vuelve a cargar el modelo.");
                 }
@@ -2337,6 +2335,7 @@ function applyTheme(syncColor = true) {
         String(b.dataset.accent.toLowerCase() === prefs.accent.toLowerCase()),
       ),
     );
+  window.MiloSettings?.appearance(light);
   command("appearance", { light });
 }
 function updateProfile() {
@@ -2344,10 +2343,9 @@ function updateProfile() {
   $("profileName").textContent = name || "Mi perfil";
   $("avatar").textContent = [...(name || "T")][0].toLocaleUpperCase("es");
 }
-function openSettings() {
+function openSettings(panel = "profile") {
   closeDrawer();
   $("displayName").value = prefs.name;
-  $("themeMode").value = prefs.mode;
   $("autoLoad").checked = !!prefs.autoLoad;
   $("thinking").checked = !!prefs.thinking;
   $("autoWrite").checked = !!prefs.autoWrite;
@@ -2358,9 +2356,10 @@ function openSettings() {
     prefs.responseStyle === "detailed" ? "detailed" : "direct";
   $("imageTokens").value = String(prefs.imageTokens === 512 ? 512 : 256);
   renderDefaultOptions();
-  $("settings").showModal();
+  window.MiloSettings.open(panel);
+  if (!$("settings").open) $("settings").showModal();
 }
-$("profileButton").onclick = openSettings;
+$("profileButton").onclick = () => openSettings();
 $("closeSettings").onclick = () => $("settings").close();
 $("settings").addEventListener("close", () => $("menuToggle").focus());
 $("modelPicker").addEventListener("close", () => $("modelSwitch").focus());
@@ -2369,11 +2368,6 @@ $("displayName").oninput = () => {
   savePrefs();
   updateProfile();
   if (!messages.length) renderChat();
-};
-$("themeMode").onchange = () => {
-  prefs.mode = $("themeMode").value;
-  savePrefs();
-  applyTheme();
 };
 document.querySelectorAll("[data-accent]").forEach(
   (b) =>
@@ -2452,8 +2446,8 @@ $("deleteCurrent").onclick = () => {
     () => {
       command("forgetChat", {sessionId: current.id});
       store.sessions = store.sessions.filter((s) => s.id !== current.id);
-      if (!store.sessions.length) store.sessions.push(blankSession());
-      current = store.sessions[0];
+      current = store.sessions.find(inSection) || blankSession();
+      if (!store.sessions.includes(current)) store.sessions.push(current);
       messages = current.messages;
       conversationModel = current.modelId || "";
       answer = "";

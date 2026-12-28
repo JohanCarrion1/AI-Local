@@ -642,6 +642,52 @@ public class MainActivity extends Activity {
     return b.toString();
   }
 
+  private android.speech.tts.TextToSpeech speech;
+  private boolean speechReady;
+  private String pendingSpeech;
+  private float speechRate = 1;
+
+  private void readAloud() {
+    if (!speechReady || pendingSpeech == null) return;
+    String text = pendingSpeech;
+    pendingSpeech = null;
+    speech.setSpeechRate(speechRate);
+    int limit = android.speech.tts.TextToSpeech.getMaxSpeechInputLength();
+    for (int start = 0; start < text.length();) {
+      int end = Math.min(text.length(), start + limit);
+      if (end < text.length()) {
+        int split = text.lastIndexOf(' ', end);
+        if (split > start) end = split + 1;
+        else if (Character.isHighSurrogate(text.charAt(end - 1))) end--;
+      }
+      int queue = start == 0 ? android.speech.tts.TextToSpeech.QUEUE_FLUSH
+          : android.speech.tts.TextToSpeech.QUEUE_ADD;
+      speech.speak(text.substring(start, end), queue, null, "milo-response-" + start);
+      start = end;
+    }
+  }
+
+  private void speakText(String text, double rate) {
+    pendingSpeech = text;
+    speechRate = (float) Math.max(.5, Math.min(2, rate));
+    if (speech != null) {
+      readAloud();
+      return;
+    }
+    speech = new android.speech.tts.TextToSpeech(this, status -> handler.post(() -> {
+      if (destroyed || speech == null) return;
+      speechReady = status == android.speech.tts.TextToSpeech.SUCCESS;
+      if (speechReady) {
+        speech.setLanguage(java.util.Locale.getDefault());
+        readAloud();
+      } else {
+        event("error", "El dispositivo no tiene una voz de lectura disponible.");
+        speech.shutdown();
+        speech = null;
+      }
+    }));
+  }
+
   public class Bridge {
     @JavascriptInterface
     public void command(String action, String payload) {
@@ -855,6 +901,26 @@ public class MainActivity extends Activity {
                 if (action.equals("clearImages")) inferenceService.clearImages();
               }
             });
+        return;
+      }
+      if (action.equals("speakText")) {
+        try {
+          JSONObject args = new JSONObject(payload);
+          runOnUiThread(() -> speakText(args.optString("text"), args.optDouble("rate", 1)));
+        } catch (JSONException ignored) {}
+        return;
+      }
+      if (action.equals("stopSpeaking")) {
+        runOnUiThread(() -> {
+          pendingSpeech = null;
+          if (speech != null) speech.stop();
+        });
+        return;
+      }
+      if (action.equals("notificationSettings")) {
+        runOnUiThread(() -> startActivity(
+            new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName())));
         return;
       }
       if (action.equals("backgroundSettings")) {
@@ -1455,6 +1521,7 @@ public class MainActivity extends Activity {
   @Override
   protected void onDestroy() {
     destroyed = true;
+    if (speech != null) speech.shutdown();
     handler.removeCallbacks(ticker);
     if (inferenceService != null) inferenceService.unlisten(inferenceListener);
     if (bound) {
