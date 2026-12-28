@@ -761,7 +761,7 @@ function renderChat(streamOnly = false) {
   root.replaceChildren();
   const isWelcome = !messages.length && !answer && operationKind !== "chat" && !chatFailure;
   root.classList.toggle("empty-state", isWelcome);
-  window.MiloCat.syncCompanion(isWelcome, running && operationKind === "chat");
+  window.MiloCat.syncCompanion(isWelcome);
   if (isWelcome) {
     const welcome = el("div", "welcome");
     welcome.append(

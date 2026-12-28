@@ -58,7 +58,7 @@ with sync_playwright() as p:
     settings(page)
     page.locator('#displayName').fill('<img src=x onerror=alert(1)>')
     assert page.locator('#messages h1 img').count() == 0
-    assert page.locator('.welcome .milo-kitten svg').count()==1
+    assert page.locator('.welcome .milo-kitten canvas').count()==1
     page.locator('#displayName').fill('Johan')
     page.get_by_role('button', name='Violeta', exact=True).click()
     page.select_option('#themeMode', 'light')
@@ -767,36 +767,37 @@ with sync_playwright() as p:
     gh.evaluate('(s)=>receive("state",s)',{**state,'connected':False})
     gh.close()
 
-    # The furry kitten moves on the welcome screen and stays beside an idle chat.
+    # Each kitten is drawn on a canvas and keeps moving in an open conversation.
     bot=browser.new_page(viewport={'width':360,'height':760})
+    sprite_requests=[]
+    bot.on('request',lambda request: sprite_requests.append(request.url)
+           if request.resource_type=='image' else None)
     bot.add_init_script("localStorage.setItem('auren.section','code');window.Native={command:()=>{}};")
     bot.goto('http://127.0.0.1:8765')
     welcome=bot.locator('.welcome .milo-kitten')
-    welcome.locator('svg').wait_for()
-    bot.wait_for_function("()=>performance.getEntriesByType('resource').some(e=>e.name.endsWith('milo-poses.webp'))")
+    drawing=welcome.locator('canvas')
+    drawing.wait_for()
     assert not bot.locator('#kitten-companion').is_visible()
-    get_transform='(node)=>getComputedStyle(node).transform'
-    first=welcome.locator('.kitten-tail').evaluate(get_transform)
-    bot.wait_for_function('first=>getComputedStyle(document.querySelector(".welcome .kitten-tail")).transform!==first',arg=first)
+    snapshot='(canvas)=>canvas.toDataURL()'
+    changed='initial=>document.querySelector(".welcome .milo-kitten canvas").toDataURL()!==initial'
+    bot.wait_for_function(changed,arg=drawing.evaluate(snapshot))
     for action in ['walk','turn','jump','play']:
         welcome.click()
         bot.wait_for_function('name=>document.querySelector(".welcome .milo-kitten").dataset.action===name',arg=action)
-        poses=welcome.locator('.kitten-poses')
-        start_frame=poses.evaluate('(node)=>node.style.backgroundPosition')
-        bot.wait_for_function('frame=>document.querySelector(".welcome .kitten-poses").style.backgroundPosition!==frame',arg=start_frame)
+        bot.wait_for_function(changed,arg=drawing.evaluate(snapshot))
         bot.wait_for_function('()=>!document.querySelector(".welcome .milo-kitten").dataset.action')
     bot.evaluate('(s)=>receive("state",s)',state)
     bot.locator('#prompt').fill('Hola, Milo')
     bot.locator('#send').click()
     kitten=bot.locator('#kitten-companion .milo-kitten')
     assert kitten.is_visible() and not welcome.count()
-    assert kitten.locator('.kitten-head').evaluate('(node)=>getComputedStyle(node).animationDuration')=='4.4s'
     deliver(bot,'Hola, aquí estoy.')
     assert kitten.is_visible()
-    assert kitten.locator('.kitten-head').evaluate('(node)=>getComputedStyle(node).animationDuration')=='8s'
     assert kitten.bounding_box()['y']+kitten.bounding_box()['height'] <= bot.locator('#prompt').bounding_box()['y']
+    kitten.click()
+    bot.wait_for_function('()=>document.querySelector("#kitten-companion .milo-kitten").dataset.action==="walk"')
     bot.emulate_media(reduced_motion='reduce')
-    assert kitten.locator('.kitten-head').evaluate('(node)=>getComputedStyle(node).animationName')=='none'
+    bot.wait_for_function('()=>!document.querySelector("#kitten-companion .milo-kitten").dataset.action')
     kitten.click()
     assert kitten.get_attribute('data-action') is None
     bot.evaluate("setSection('chat')")
@@ -808,6 +809,7 @@ with sync_playwright() as p:
     assert kitten.is_visible()
     bot.reload()
     assert kitten.is_visible()
+    assert not sprite_requests, sprite_requests
     bot.close()
 
     # Upgrade migration from the 2.2 single-chat store preserves the original messages.
