@@ -136,7 +136,7 @@
  }};
  document.addEventListener("DOMContentLoaded",()=>{
    if(section==="imagine")setSection("chat");
-   document.querySelectorAll('[data-section="imagine"],[data-page="library"],.device-settings').forEach(n=>n.remove());
+   document.querySelectorAll('[data-section="imagine"],[data-page="library"]').forEach(n=>n.remove());
 
    $("defaultModel").closest("section").querySelectorAll("label[for=defaultModel],label[for=defaultModelCode],#defaultModel,#defaultModelCode").forEach(n=>n.hidden=true);
    $("autoLoad").closest("label").hidden=true;

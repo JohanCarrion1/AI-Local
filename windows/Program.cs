@@ -86,6 +86,9 @@ sealed partial class Studio : Form {
                     if(!smoke) return;
                     try {
                         string ready=await core.ExecuteScriptAsync("typeof receive==='function' && !!document.querySelector('#serverUrl') && typeof deskCall==='function' && typeof Native.command==='function' && typeof openPicker==='function' && !!document.querySelector('#serverGroup button')");
+                        string settings=await core.ExecuteScriptAsync("openSettings('appearance'); document.querySelector('#settings').open && !document.querySelector('[data-settings-panel=appearance]').hidden && !document.querySelector('#settingsNav [data-target=resources]')");
+                        if(settings!="true") throw new Exception("No se pudo abrir Apariencia en Windows.");
+                        await core.ExecuteScriptAsync("document.querySelector('#settings').close()");
                         if(!e.IsSuccess || ready!="true") throw new Exception("No se pudo iniciar la interfaz de escritorio. "+e.WebErrorStatus);
                         using var proc=Process.Start(new ProcessStartInfo(serverExe,"--version"){UseShellExecute=false,CreateNoWindow=true})!;
                         await proc.WaitForExitAsync();
