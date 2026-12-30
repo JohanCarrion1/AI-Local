@@ -178,14 +178,11 @@
   const isSep = (l) => /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(l) && l.includes("|");
   const cells = (l) => l.trim().replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"));
 
-  function codeBlock(lang, code, open) {
+  function codeBlock(lang, code, open, hint) {
     const box = el("div", "md-codeblock");
     const head = el("div", "md-codehead");
-    head.append(el("span", "md-lang", (lang || "código").toLowerCase()));
-    const copy = el("button", "md-copy", "Copiar");
-    copy.type = "button";
-    copy.dataset.copy = "1";
-    head.append(copy);
+    box._lang = lang;
+    box._hint = hint;
     const pre = el("pre", "message-code");
     const c = el("code");
     c.append(highlight(code, lang));
@@ -223,6 +220,8 @@
       if (!line.trim()) { i++; continue; }
       const fence = line.match(/^\s{0,3}(```+|~~~+)\s*([\w+#.-]*)([^\n]*)$/);
       if (fence) {
+        const nearby = lines.slice(Math.max(0,i-4),i).reverse().find(l => /`[\w.-]+\.\w+`/.test(l));
+        const hint = fence[2] + " " + fence[3] + " " + (nearby || "");
         const body = [];
         i++;
         let closed = false;
@@ -230,7 +229,7 @@
           if (new RegExp("^\\s{0,3}" + fence[1][0] + "{" + fence[1].length + ",}\\s*$").test(lines[i])) { closed = true; i++; break; }
           body.push(lines[i++]);
         }
-        parent.append(toolCard(fence[2], fence[3].trim(), body.join("\n")) || codeBlock(fence[2], body.join("\n"), !closed));
+        parent.append(toolCard(fence[2], fence[3].trim(), body.join("\n")) || codeBlock(fence[2], body.join("\n"), !closed, hint));
         continue;
       }
       if (isHead(line)) {
@@ -332,14 +331,11 @@
     return root;
   }
 
-  // Delegated clicks: code copy + links. Callbacks are supplied by the host page.
   function wire(root, handlers) {
+    root.querySelectorAll(".md-codeblock").forEach(handlers.fileToolbar);
     root.addEventListener("click", (e) => {
       const t = e.target;
-      if (t.closest && t.closest(".md-copy")) {
-        const box = t.closest(".md-codeblock");
-        handlers.copy && handlers.copy(box ? box._code : "", t);
-      } else if (t.closest && t.closest(".md-link")) {
+      if (t.closest && t.closest(".md-link")) {
         const a = t.closest(".md-link");
         if (a.dataset.href && handlers.link) handlers.link(a.dataset.href);
       }

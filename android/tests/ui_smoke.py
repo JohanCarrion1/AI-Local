@@ -135,7 +135,9 @@ with sync_playwright() as p:
     page.locator('#historySearch').fill('primera')
     assert page.locator('.history-item').count()==1
     page.locator('.history-item').click()
-    t118=page.locator('.bubble.assistant').inner_text().replace('\n\n','\n');assert 'Primera respuesta guardada.\nCopiar\nGuardar como…' in t118 and t118.rstrip().endswith('Regenerar'),t118
+    t118 = page.locator('.bubble.assistant').inner_text()
+    assert 'Primera respuesta guardada.' in t118 and 'Guardar como' not in t118 and 'Copiar' not in t118 and t118.rstrip().endswith('Regenerar'), t118
+
     assert page.evaluate('current.id')==first_id
     page.reload();page.evaluate('(s)=>receive("state",s)', state)
     assert page.evaluate('store.sessions.length')==2
@@ -352,8 +354,10 @@ with sync_playwright() as p:
     assert auto.locator('.message-code').count()==1, 'One uninterrupted code block'
     code=auto.locator('.message-code code').inner_text()
     assert code=='def a():\n    if x_precio > 0:\n        return 1', code
-    auto.get_by_role('button',name='Guardar como…',exact=True).click()
-    auto.get_by_role('button',name='.pdf',exact=True).click()
+    auto.get_by_role('button',name='Opciones de respuesta',exact=True).click()
+    auto.locator('.file-viewer .file-download').click()
+    assert auto.evaluate('calls.at(-1)[1].format') == 'pdf'
+    auto.locator('.file-viewer .file-back').click()
     assert auto.evaluate('calls.at(-1)[0]')=='export'
     assert 'def a()' in auto.evaluate('calls.at(-1)[1].content')
     assert not auto.locator('.continue-answer').count()
@@ -391,15 +395,26 @@ with sync_playwright() as p:
     files.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};try{localStorage.getItem("auren.section")||localStorage.setItem("auren.section","code")}catch(e){}')
     files.goto('http://127.0.0.1:8765');files.evaluate('(s)=>receive("state",s)',state)
     reply='Aqui tienes `admin_store.py`:\n\n```python\nclass A:\n    pass\nprint(1)\n```\n\nY la web:\n\n```html\n<!DOCTYPE html>\n<h1>Hola</h1>\n<p>x</p>\n```\n\n```bash\npip install x\n```\n'
-    got=files.evaluate('(t)=>codeFiles(t).map(f=>[f.name,f.mime])',reply)
-    assert got==[['admin_store.py','application/octet-stream'],['index.html','text/html']],got
     files.locator('#prompt').fill('Hazme una tienda');files.locator('#send').click()
     files.evaluate('receive("metrics",{finishReason:"stop",context:2048,tps:1,stopped:false})')
     deliver(files, reply)
-    files.get_by_text('Guardar admin_store.py').click()
+    assert files.locator('.md-lang').first.inner_text() == 'Python · .py'
+    files.locator('.file-download').nth(1).click()
+    assert files.evaluate('calls.at(-1)[1].mime') == 'text/html'
+    assert files.locator('.md-lang').last.inner_text() == 'Shell · .sh'
+    files.locator('.file-expand').first.click()
+    files.locator('.file-viewer .file-download').click()
     sent=files.evaluate('calls.filter(c=>c[0]==="export").at(-1)[1]')
     assert sent['format']=='raw' and sent['title']=='admin_store.py' and sent['content'].startswith('class A:') and 'pip install' not in sent['content'], sent
-    assert files.get_by_text('Guardar index.html').count()==1
+    assert files.evaluate('handleBack()')
+    assert not files.locator('.file-viewer').is_visible()
+    assert files.get_by_role('button',name='Descargar index.html').count()==1
+    files.locator('#prompt').fill('Dos documentos')
+    files.locator('#send').click()
+    deliver(files,'```pdf\nInforme\n```\n\n```word\nCarta\n```')
+    for i,fmt in [(-2,'pdf'),(-1,'docx')]:
+        files.locator('.file-download').nth(i).click()
+        assert files.evaluate('calls.at(-1)[1].format') == fmt
 
     # Rich Markdown: no raw symbols, coloured code, tables, special tokens removed, never HTML injection.
     md=browser.new_page(viewport={'width':390,'height':844})

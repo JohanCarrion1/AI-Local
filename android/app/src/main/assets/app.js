@@ -310,6 +310,8 @@ document.addEventListener("keydown", (event) => {
   }
 });
 window.handleBack = () => {
+  const viewer = document.querySelector(".file-viewer[open]");
+  if (viewer) { viewer.close(); return true; }
   for (const id of ["confirm", "modelPicker", "settings"])
     if ($(id).open) {
       if (id === "modelPicker") resumeAfterLoad = false;
@@ -614,6 +616,7 @@ $("removeWorkspace").onclick = () => {
 };
 $("createToken").onclick = () => command("tokenHelp");
 const CODE_TYPES = {
+  pdf: "pdf", word: "docx", docx: "docx", csv: "csv",
   python: "py", py: "py", html: "html", css: "css", javascript: "js", js: "js", node: "js",
   typescript: "ts", ts: "ts", json: "json", java: "java", kotlin: "kt", kt: "kt", c: "c",
   cpp: "cpp", "c++": "cpp", csharp: "cs", cs: "cs", "c#": "cs", go: "go", rust: "rs", rs: "rs",
@@ -625,32 +628,94 @@ const CODE_MIME = {
   html: "text/html", css: "text/css", json: "application/json", xml: "text/xml",
   md: "text/markdown", txt: "text/plain",
 };
-// Finds the files an answer contains: every fenced code block, named after the `file.ext`
-// the model mentioned or after its language, so any model can hand over a real .py/.html/etc.
-function codeFiles(text) {
-  const names = [],
-    prose = text.replace(/^```[\s\S]*?^```/gm, "");
-  for (const m of prose.matchAll(/`([\w][\w.-]*\.[A-Za-z0-9]{1,5})`/g)) names.push(m[1]);
-  const used = new Set(),
-    files = [],
-    counts = {};
-  for (const block of text.matchAll(/^```([^\n`]*)\n([\s\S]*?)^```/gm)) {
-    const lang = block[1].trim().toLowerCase().split(/\s+/)[0],
-      code = block[2].replace(/\n$/, "");
-    let ext = CODE_TYPES[lang];
-    if (!ext && /^\s*<(!doctype html|html)/i.test(code)) ext = "html";
-    const named = names.find((n) => !used.has(n) && (!ext || n.toLowerCase().endsWith("." + ext)));
-    if (named && !ext) ext = named.split(".").pop().toLowerCase();
-    if (!ext || (!named && code.split("\n").length < 3) || !code.trim()) continue;
-    let name = named;
-    if (name) used.add(name);
-    else {
-      counts[ext] = (counts[ext] || 0) + 1;
-      name = (ext === "html" ? "index" : "codigo") + (counts[ext] > 1 ? "-" + counts[ext] : "") + "." + ext;
-    }
-    files.push({ name, code, mime: CODE_MIME[ext] || "application/octet-stream" });
+const FILE_LABELS = {
+  py: "Python", js: "JavaScript", ts: "TypeScript", sh: "Shell", ps1: "PowerShell",
+  docx: "Word", pdf: "PDF", md: "Markdown", txt: "Texto", kt: "Kotlin", cs: "C#",
+  cpp: "C++", rs: "Rust", rb: "Ruby", java: "Java",
+};
+function blockFile(box, index) {
+  const code = box._code;
+  const lang = box._lang.toLowerCase();
+  const named = box._hint.match(/([\w-][\w.-]*\.([a-z0-9]{1,8}))\b/i);
+  let ext = Object.prototype.hasOwnProperty.call(CODE_TYPES, lang) ? CODE_TYPES[lang] : "";
+  if (!ext || ext === "txt" || (ext === "md" && /^(pdf|docx)$/i.test(named?.[2]))) {
+    if (named) ext = named[2].toLowerCase();
+    else if (/^\s*<(!doctype html|html)/i.test(code)) ext = "html";
+    else if (/^#!.*python|^def \w+\(|^print\(/m.test(code)) ext = "py";
+    else if (/^#!.*\b(bash|sh)\b/.test(code)) ext = "sh";
+    else if (!ext && /^[a-z0-9]{1,8}$/.test(lang)) ext = lang;
   }
-  return files;
+  ext ||= "txt";
+  const base = ext === "html" ? "index" : ["pdf","docx","txt"].includes(ext) ? "documento" : "codigo";
+  const name = named && named[2].toLowerCase() === ext ? named[1] :
+    base + (index && base !== "index" ? "-" + (index + 1) : "") + "." + ext;
+  return { code, name, ext, label: FILE_LABELS[ext] || ext.toUpperCase() };
+}
+function downloadFile(file) {
+  const {name, code, ext} = file;
+  const format = ["docx", "pdf"].includes(ext) ? ext : "raw";
+  command("export", {format, content: code, title: format === "raw" ? name : name.slice(0,-ext.length-1),
+    mime: CODE_MIME[ext] || "application/octet-stream"});
+}
+const FILE_ICONS = {
+  copy: "M9 9h11v12H9z M5 16H3V3h12v2",
+  expand: "M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6",
+  download: "M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5",
+  back: "M20 12H4m7-7-7 7 7 7",
+  more: "M5 12h.1M12 12h.1M19 12h.1",
+};
+function fileButton(icon, label, action) {
+  const btn = el("button", "file-action file-" + icon);
+  btn.type = "button";
+  btn.title = label;
+  btn.setAttribute("aria-label", label);
+  const svg = document.createElementNS("http://www.w3.org/2000/svg","svg");
+  svg.setAttribute("viewBox","0 0 24 24");
+  const path = document.createElementNS(svg.namespaceURI,"path");
+  path.setAttribute("d",FILE_ICONS[icon]);
+  svg.append(path);
+  btn.append(svg);
+  btn.onclick = action;
+  return btn;
+}
+function openFile(file, source) {
+  const dialog = el("dialog", "file-viewer");
+  dialog.setAttribute("aria-label",file.name);
+  const head = el("div","md-codehead");
+  const back = fileButton("back","Volver al chat",()=>dialog.close());
+  head.append(back);
+  if (source) {
+    head.append(el("strong","md-lang",file.name));
+  } else {
+    const formats = el("select");
+    formats.setAttribute("aria-label","Formato de descarga");
+    for (const ext of ["pdf","docx","md","html","txt"])
+      formats.add(new Option(FILE_LABELS[ext] || ext.toUpperCase(),ext));
+    formats.value = file.ext;
+    formats.onchange = () => file.ext = formats.value;
+    head.append(formats);
+  }
+  const download = fileButton("download","Descargar",()=>{
+    if (source) downloadFile(file);
+    else command("export",{format:file.ext,content:file.code,title:file.name});
+  });
+  download.append("Descargar");
+  head.append(fileButton("copy","Copiar",()=>mdHandlers.copy(file.code)),download);
+  const body = source ? source.cloneNode(true) : el("pre","message-code",file.code);
+  dialog.append(head,body);
+  document.body.append(dialog);
+  dialog.onclose = () => dialog.remove();
+  dialog.showModal();
+}
+function fileToolbar(box, index) {
+  const file = blockFile(box,index);
+  const head = box.querySelector(".md-codehead");
+  const title = el("span","md-lang",file.label + " · ." + file.ext);
+  title.title = file.name;
+  head.append(title,
+    fileButton("download","Descargar " + file.name,()=>downloadFile(file)),
+    fileButton("expand","Maximizar " + file.name,()=>openFile(file,box.querySelector("pre"))),
+    fileButton("copy","Copiar",()=>mdHandlers.copy(file.code)));
 }
 // Reasoning models write their thoughts between <think> and </think>; keep them out of the answer.
 function splitThinking(text) {
@@ -687,12 +752,13 @@ function messageContent(text) {
   return root;
 }
 const mdHandlers = {
+  fileToolbar,
   copy: async (code) => {
     try {
       await navigator.clipboard.writeText(code);
-      toast("Código copiado.");
+      toast("Contenido copiado.");
     } catch (_) {
-      toast("No se pudo copiar el código.", true);
+      toast("No se pudo copiar el contenido.", true);
     }
   },
   link: (url) => command("openLink", { url }),
@@ -829,27 +895,9 @@ function renderChat(streamOnly = false) {
       }
       if (m.role === "assistant") {
         const actions = el("div", "message-actions");
-        const copy = el("button", "quiet", "Copiar");
-        copy.onclick = async () => {
-          try {
-            await navigator.clipboard.writeText(m.content);
-            toast("Respuesta copiada.");
-          } catch (_) {
-            toast("No se pudo copiar la respuesta.", true);
-          }
-        };
-        actions.append(copy);
-        for (const file of codeFiles(m.content).slice(0, 4)) {
-          const button = el("button", "quiet", "Guardar " + file.name);
-          button.onclick = () =>
-            command("export", {
-              format: "raw",
-              content: file.code,
-              title: file.name,
-              mime: file.mime,
-            });
-          actions.append(button);
-        }
+        const title = m.content.split("\n",1)[0].replace(/[#*`]/g,"").trim().slice(0,60) || "Respuesta";
+        b.querySelector("small").append(fileButton("more","Opciones de respuesta",() =>
+          openFile({name:title,code:m.content,ext:"pdf"})));
         if (
           m === messages.at(-1) &&
           ["length", "context"].includes(m.finishReason)
@@ -870,28 +918,6 @@ function renderChat(streamOnly = false) {
               : () => continueAnswer();
           actions.append(more);
         }
-        const save = el("button", "quiet", "Guardar como…");
-        save.onclick = () => {
-          const formats = el("span", "export-formats");
-          const title =
-            (m.content.match(/^#{1,3} +(.+)$/m) || [])[1] ||
-            m.content.split("\n").find((l) => l.trim()) ||
-            "";
-          for (const f of ["pdf", "docx", "md", "html", "txt"]) {
-            const choice = el("button", "quiet", "." + f);
-            choice.onclick = () => {
-              command("export", {
-                format: f,
-                content: m.content,
-                title: title.replace(/[#*`]/g, "").trim().slice(0, 60),
-              });
-              formats.replaceWith(save);
-            };
-            formats.append(choice);
-          }
-          save.replaceWith(formats);
-        };
-        actions.append(save);
         if ((opened && fileSha) || m.workspace) {
           const edit = el("button", "quiet to-github", "Llevar a GitHub ↗");
           edit.onclick = () => {
@@ -932,7 +958,7 @@ function renderChat(streamOnly = false) {
           };
           actions.append(edit);
         }
-        b.append(actions);
+        if (actions.childElementCount) b.append(actions);
       }
       root.append(b);
       if (m.githubRequest) root.append(githubGuide());
@@ -1200,6 +1226,9 @@ function startChat() {
             ? "Modo Code: eres un ingeniero de software senior. Entrega código completo y funcional en bloques con el lenguaje indicado, explica las decisiones en pocas líneas y pregunta solo lo imprescindible. "
             : "") +
           (prefs.instructions || defaultPrefs.instructions) +
+          (/\b(pdf|docx|word)\b/i.test(messages.at(-1)?.content || "")
+            ? " Para entregar un PDF o Word, escribe el texto del documento en un bloque Markdown delimitado por tres acentos graves con etiqueta pdf o docx. Milo lo convierte al descargar. "
+            : "") +
           folderPrompt() +
           ghPrompt(),
       },

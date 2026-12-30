@@ -1,4 +1,4 @@
-# Milo 2.15.6 · Android y Windows
+# Milo 2.15.7 · Android y Windows
 
 Milo es el nuevo nombre de Nexo. La actualización para Android conserva el paquete `com.ailocal.app`, la firma de desarrollo, las preferencias, los modelos y las conversaciones. Cuatro piezas cerámicas iluminadas en ámbar identifican ambas ediciones.
 
@@ -192,7 +192,7 @@ En Ajustes hay un interruptor. Apagado (por defecto), los Qwen3 híbridos recibe
 
 ## Archivos de código desde cualquier modelo
 
-Cada bloque de código de una respuesta tiene su botón "Guardar nombre.ext" (por ejemplo `Guardar admin_store.py` o `Guardar index.html`). El nombre sale del archivo que el modelo menciona entre comillas invertidas o, si no lo menciona, del lenguaje del bloque; el texto se guarda tal cual, con la extensión correcta. Auren le indica a todos los modelos que entreguen los archivos así. "Guardar como…" sigue disponible para exportar la respuesta completa como .pdf, .docx, .md, .html o .txt.
+Cada bloque muestra el formato y permite descargar, maximizar o copiar su contenido. En la vista ampliada usa la flecha para volver al chat. El botón de tres puntos junto a Milo abre la respuesta completa para copiarla o exportarla en PDF, Word, Markdown, HTML o texto.
 
 ## Chat estilo conversación, adjuntos y carpeta (2.10)
 

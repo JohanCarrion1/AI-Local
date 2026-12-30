@@ -90,6 +90,12 @@ sealed partial class Studio : Form {
                         if(settings!="true") throw new Exception("No se pudo abrir Apariencia en Windows.");
                         await core.ExecuteScriptAsync("document.querySelector('#settings').close()");
                         if(!e.IsSuccess || ready!="true") throw new Exception("No se pudo iniciar la interfaz de escritorio. "+e.WebErrorStatus);
+                        using (var doc = new ZipArchive(new MemoryStream(WordDocument("Prueba & <Milo>")))) {
+                            if (doc.GetEntry("word/document.xml") == null) throw new Exception("DOCX incompleto");
+                        }
+                        string pdf = Path.Combine(bundle,"prueba.pdf");
+                        await SavePdf(pdf,"Milo");
+                        if (!File.ReadAllBytes(pdf).AsSpan().StartsWith("%PDF-"u8)) throw new Exception("PDF inválido");
                         using var proc=Process.Start(new ProcessStartInfo(serverExe,"--version"){UseShellExecute=false,CreateNoWindow=true})!;
                         await proc.WaitForExitAsync();
                         if(proc.ExitCode!=0) throw new Exception("llama-server --version failed: "+proc.ExitCode);
@@ -173,7 +179,7 @@ sealed partial class Studio : Form {
             throw new Exception("Ruta de GitHub no permitida.");
         using var req=new HttpRequestMessage(new HttpMethod(method),"https://api.github.com"+path);
         req.Headers.Authorization=new AuthenticationHeaderValue("Bearer",auth);
-        req.Headers.UserAgent.ParseAdd("Milo-Studio/2.15.6");
+        req.Headers.UserAgent.ParseAdd("Milo-Studio/2.15.7");
         if(body!=null)req.Content=new StringContent(body.ToJsonString(),Encoding.UTF8,"application/json");
         using var res=await http.SendAsync(req);
         if(res.StatusCode==HttpStatusCode.NotFound)throw new Exception("GitHub no encontró la ruta. Comprueba la rama y los permisos.");
@@ -212,10 +218,7 @@ sealed partial class Studio : Form {
                 if(u.Scheme=="https" || u.Scheme=="http")Process.Start(new ProcessStartInfo(u.AbsoluteUri){UseShellExecute=true});
                 break;
             }
-            case "export": {
-                using var dlg=new SaveFileDialog{FileName=Path.GetFileName(Val(p,"title")),DefaultExt="txt"};
-                if(dlg.ShowDialog()==DialogResult.OK) File.WriteAllText(dlg.FileName,Val(p,"content"));break;
-            }
+            case "export": await SaveDocument(p); break;
             case "attachFile": {
                 using var pick=new OpenFileDialog{Multiselect=true};
                 if(pick.ShowDialog()==DialogResult.OK)foreach(string f in pick.FileNames)
