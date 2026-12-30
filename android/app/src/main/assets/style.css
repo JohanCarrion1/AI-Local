@@ -1568,3 +1568,34 @@ dialog.settings-dialog .dialog-heading {
   #settingsNav button { flex-shrink: 0; }
   .visual-setting:has(#colorChoices) { grid-template-columns: minmax(0, 1fr); gap: 2px; }
 }
+
+/* Keep the conversation in its own scroll area, clear of both controls. */
+@media (max-width: 699px) {
+  #app { zoom: 0.8; }
+  #topbar { height: 54px; padding: 0 8px; gap: 4px; }
+  #topbar button { min-height: 54px; }
+  #topbar .icon-button { width: 54px; }
+  .model-switch { line-height: 1.25; max-width: calc(100% - 116px); }
+  .model-switch strong { font-size: 14px; }
+  .model-switch > span { font-size: 11px; }
+  #messages:not(.empty-state) {
+    padding: 18px 17px;
+    scroll-padding-block: 18px;
+    -webkit-mask-image: linear-gradient(transparent, black 14px, black calc(100% - 12px), transparent);
+    mask-image: linear-gradient(transparent, black 14px, black calc(100% - 12px), transparent);
+  }
+  #messages .message-code { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .composer-area { padding: 3px 10px 8px; }
+  .composer-row { display: flex; align-items: flex-end; }
+  .composer { flex: 1; min-width: 0; padding: 6px; border-radius: 30px; }
+  .composebar { gap: 4px; }
+  .composebar textarea { padding-block: 10px; font-size: 16px; }
+  .composebar .icon-button, .composebar .send-button {
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+    margin: 0;
+  }
+  #kitten-companion:not([hidden]) { order: 1; padding: 0; }
+  .milo-kitten-compact { width: 80px; height: 55px; }
+}

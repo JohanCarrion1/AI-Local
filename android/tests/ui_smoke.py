@@ -417,6 +417,24 @@ with sync_playwright() as p:
     md.locator('.md-link').click()
     assert md.evaluate('calls.at(-1)')==['openLink',dict(url='https://a.com')]
 
+    # Mobile reading area, including long unbroken code and a reduced keyboard viewport.
+    for width, height in [(320, 380), (390, 844), (480, 920)]:
+        md.set_viewport_size(dict(width=width, height=height))
+        assert md.evaluate("""() => {
+            const pre = document.querySelector('.message-code');
+            pre.textContent = 'item'.repeat(150);
+            const rect = sel => document.querySelector(sel).getBoundingClientRect();
+            const log = document.querySelector('#messages');
+            log.scrollTop = log.scrollHeight;
+            return rect('#topbar').height <= 45 && rect('#messages').top >= rect('#topbar').bottom - 1
+                && rect('#messages').bottom <= rect('.composer').top + 1
+                && rect('.composer').bottom <= innerHeight + 1
+                && rect('.bubble:last-child').bottom <= rect('#messages').bottom + 1
+                && pre.scrollWidth <= pre.clientWidth + 1 && log.scrollWidth <= log.clientWidth + 1;
+        }"""), width
+    md.set_viewport_size(dict(width=1100, height=800))
+    assert md.locator('#topbar').bounding_box()['height'] == 64
+
     # Attachments of any text file: chip, content reaches the model, then clears.
     att=browser.new_page(viewport={'width':390,'height':844})
     att.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};try{localStorage.getItem("auren.section")||localStorage.setItem("auren.section","code")}catch(e){}')
@@ -807,7 +825,7 @@ with sync_playwright() as p:
     assert kitten.is_visible() and not welcome.count()
     deliver(bot,'Hola, aquí estoy.')
     assert kitten.is_visible()
-    assert kitten.bounding_box()['y']+kitten.bounding_box()['height'] <= bot.locator('#prompt').bounding_box()['y']
+    assert kitten.bounding_box()['x'] >= bot.locator('.composer').bounding_box()['x'] + bot.locator('.composer').bounding_box()['width'] - 1
     kitten.click()
     bot.wait_for_function('()=>document.querySelector("#kitten-companion .milo-kitten").dataset.action==="walk"')
     bot.emulate_media(reduced_motion='reduce')

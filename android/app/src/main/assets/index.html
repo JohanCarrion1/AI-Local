@@ -46,7 +46,6 @@
         <section id="chat" class="page chat-page" aria-label="Chat">
           <div id="messages" class="empty-state" aria-live="polite"></div>
           <div class="composer-area">
-            <div id="kitten-companion" hidden></div>
             <div id="workspaceContext" class="workspace-context hidden">
               <button
                 id="workspaceLabel"
@@ -71,37 +70,40 @@
               <span id="attachmentLabel">Preparando imagen…</span
               ><button id="removeImage" class="quiet">Quitar</button>
             </div>
-            <div class="composer">
-              <label for="prompt" class="sr">Mensaje</label>
-              <div class="composebar">
-                <button
-                  id="attach"
-                  class="icon-button"
-                  aria-label="Adjuntar"
-                >
-                  <svg viewBox="0 0 24 24">
-                    <path d="M12 5v14M5 12h14" />
-                  </svg></button
-                ><textarea
-                  id="prompt"
-                  placeholder="Escribe un mensaje…"
-                  rows="1"
-                ></textarea
-                ><button
-                  id="send"
-                  class="send-button"
-                  aria-label="Enviar mensaje"
-                >
-                  <svg viewBox="0 0 24 24">
-                    <path d="M12 19V5M6 11l6-6 6 6" />
-                  </svg></button
-                ><button
-                  id="stop"
-                  class="send-button hidden"
-                  aria-label="Detener respuesta"
-                >
-                  <svg viewBox="0 0 24 24"><path d="M7 7h10v10H7Z" /></svg>
-                </button>
+            <div class="composer-row">
+              <div id="kitten-companion" hidden></div>
+              <div class="composer">
+                <label for="prompt" class="sr">Mensaje</label>
+                <div class="composebar">
+                  <button
+                    id="attach"
+                    class="icon-button"
+                    aria-label="Adjuntar"
+                  >
+                    <svg viewBox="0 0 24 24">
+                      <path d="M12 5v14M5 12h14" />
+                    </svg></button
+                  ><textarea
+                    id="prompt"
+                    placeholder="Escribe un mensaje…"
+                    rows="1"
+                  ></textarea
+                  ><button
+                    id="send"
+                    class="send-button"
+                    aria-label="Enviar mensaje"
+                  >
+                    <svg viewBox="0 0 24 24">
+                      <path d="M12 19V5M6 11l6-6 6 6" />
+                    </svg></button
+                  ><button
+                    id="stop"
+                    class="send-button hidden"
+                    aria-label="Detener respuesta"
+                  >
+                    <svg viewBox="0 0 24 24"><path d="M7 7h10v10H7Z" /></svg>
+                  </button>
+                </div>
               </div>
             </div>
             <small id="chatHint" class="composer-note hidden"></small>
@@ -734,7 +736,7 @@
       <footer class="settings-footer">
       <small id="settingsStatus" role="status"
         >Los ajustes se guardan en este dispositivo.</small
-      ><small class="version">Milo · 2.15.5</small>
+      ><small class="version">Milo · 2.15.6</small>
       </footer>
     </dialog>
     <dialog
