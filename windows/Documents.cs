@@ -3,7 +3,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Xml.Linq;
-using Microsoft.Web.WebView2.WinForms;
+using System.Text.Json;
 
 sealed partial class Studio {
     async Task SaveDocument(JsonObject p) {
@@ -12,13 +12,17 @@ sealed partial class Studio {
         string title = new string(Val(p,"title").Select(c => invalid.Contains(c) ? '_' : c).ToArray()).Trim(' ','.');
         if (title.Length == 0) title = "Milo";
         if (format != "raw") {
-            if (format is not ("pdf" or "docx" or "md" or "txt" or "html"))
+            if (format is not ("xlsx" or "pptx" or "pdf" or "docx" or "md" or "txt" or "html"))
                 throw new ArgumentException("Formato no admitido");
             title += "." + format;
         }
         using var dlg = new SaveFileDialog { FileName=title, DefaultExt=Path.GetExtension(title).TrimStart('.') };
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
         switch (format) {
+            case "xlsx":
+            case "pptx":
+                File.WriteAllBytes(dlg.FileName,Convert.FromBase64String(content));
+                break;
             case "pdf":
                 await SavePdf(dlg.FileName,content);
                 break;
@@ -39,20 +43,14 @@ sealed partial class Studio {
         + WebUtility.HtmlEncode(text) + "</body>";
 
     async Task SavePdf(string path,string content) {
-        // Keep printing isolated from the chat and its native bridge.
-        using var printer = new WebView2 { Visible=false };
-        Controls.Add(printer);
+        var core = view.CoreWebView2;
+        string value = JsonSerializer.Serialize(content);
+        string ready = await core.ExecuteScriptAsync("(() => {const node=document.createElement('pre'); node.id='printDocument'; node.textContent="+value+"; document.body.append(node); return true;})()");
+        if (ready != "true") throw new IOException("No se pudo preparar el PDF.");
         try {
-            await printer.EnsureCoreWebView2Async(view.CoreWebView2.Environment);
-            var core = printer.CoreWebView2;
-            core.Settings.IsScriptEnabled = false;
-            var loaded = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            core.NavigationCompleted += (_,e) => loaded.TrySetResult(e.IsSuccess);
-            core.NavigateToString(DocumentHtml(content));
-            if (!await loaded.Task.WaitAsync(TimeSpan.FromSeconds(30)) || !await core.PrintToPdfAsync(path))
-                throw new IOException("No se pudo generar el PDF.");
+            if (!await core.PrintToPdfAsync(path)) throw new IOException("No se pudo generar el PDF.");
         } finally {
-            Controls.Remove(printer);
+            await core.ExecuteScriptAsync("document.getElementById('printDocument')?.remove()");
         }
     }
 

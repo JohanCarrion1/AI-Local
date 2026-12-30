@@ -616,6 +616,8 @@ $("removeWorkspace").onclick = () => {
 };
 $("createToken").onclick = () => command("tokenHelp");
 const CODE_TYPES = {
+  excel: "xlsx", xls: "xlsx", xlsx: "xlsx", powerpoint: "pptx", ppt: "pptx", pptx: "pptx",
+  doc: "docx", ps: "ps1", vba: "bas", vbnet: "vb", visualbasic: "vb", dotnet: "cs",
   pdf: "pdf", word: "docx", docx: "docx", csv: "csv",
   python: "py", py: "py", html: "html", css: "css", javascript: "js", js: "js", node: "js",
   typescript: "ts", ts: "ts", json: "json", java: "java", kotlin: "kt", kt: "kt", c: "c",
@@ -630,7 +632,7 @@ const CODE_MIME = {
 };
 const FILE_LABELS = {
   py: "Python", js: "JavaScript", ts: "TypeScript", sh: "Shell", ps1: "PowerShell",
-  docx: "Word", pdf: "PDF", md: "Markdown", txt: "Texto", kt: "Kotlin", cs: "C#",
+  xlsx: "Excel", pptx: "PowerPoint", bas: "VBA", vb: "Visual Basic", docx: "Word", pdf: "PDF", md: "Markdown", txt: "Texto", kt: "Kotlin", cs: "C#",
   cpp: "C++", rs: "Rust", rb: "Ruby", java: "Java",
 };
 function blockFile(box, index) {
@@ -638,24 +640,33 @@ function blockFile(box, index) {
   const lang = box._lang.toLowerCase();
   const named = box._hint.match(/([\w-][\w.-]*\.([a-z0-9]{1,8}))\b/i);
   let ext = Object.prototype.hasOwnProperty.call(CODE_TYPES, lang) ? CODE_TYPES[lang] : "";
-  if (!ext || ext === "txt" || (ext === "md" && /^(pdf|docx)$/i.test(named?.[2]))) {
+  if (!ext || ext === "txt" || (ext === "md" && /^(pdf|docx|xlsx|pptx)$/i.test(named?.[2]))) {
     if (named) ext = named[2].toLowerCase();
     else if (/^\s*<(!doctype html|html)/i.test(code)) ext = "html";
     else if (/^#!.*python|^def \w+\(|^print\(/m.test(code)) ext = "py";
     else if (/^#!.*\b(bash|sh)\b/.test(code)) ext = "sh";
     else if (!ext && /^[a-z0-9]{1,8}$/.test(lang)) ext = lang;
   }
-  ext ||= "txt";
-  const base = ext === "html" ? "index" : ["pdf","docx","txt"].includes(ext) ? "documento" : "codigo";
+  ext = ({doc:"docx",xls:"xlsx",ppt:"pptx"})[ext] || ext || "txt";
+  const base = ext === "html" ? "index" : ["pdf","docx","xlsx","pptx","txt"].includes(ext) ? "documento" : "codigo";
   const name = named && named[2].toLowerCase() === ext ? named[1] :
     base + (index && base !== "index" ? "-" + (index + 1) : "") + "." + ext;
   return { code, name, ext, label: FILE_LABELS[ext] || ext.toUpperCase() };
 }
+async function exportContent(format, content, title, mime) {
+  try {
+    if (format === "xlsx" || format === "pptx")
+      content = await Office.encode(format,content);
+    command("export", {format,content,title,mime});
+  } catch (error) {
+    toast("No se pudo crear el archivo. " + error.message,true);
+  }
+}
 function downloadFile(file) {
   const {name, code, ext} = file;
-  const format = ["docx", "pdf"].includes(ext) ? ext : "raw";
-  command("export", {format, content: code, title: format === "raw" ? name : name.slice(0,-ext.length-1),
-    mime: CODE_MIME[ext] || "application/octet-stream"});
+  const format = ["docx", "pdf", "xlsx", "pptx"].includes(ext) ? ext : "raw";
+  exportContent(format,code,format === "raw" ? name : name.slice(0,-ext.length-1),
+    CODE_MIME[ext] || "application/octet-stream");
 }
 const FILE_ICONS = {
   copy: "M9 9h11v12H9z M5 16H3V3h12v2",
@@ -689,7 +700,7 @@ function openFile(file, source) {
   } else {
     const formats = el("select");
     formats.setAttribute("aria-label","Formato de descarga");
-    for (const ext of ["pdf","docx","md","html","txt"])
+    for (const ext of ["pdf","docx","xlsx","pptx","md","html","txt"])
       formats.add(new Option(FILE_LABELS[ext] || ext.toUpperCase(),ext));
     formats.value = file.ext;
     formats.onchange = () => file.ext = formats.value;
@@ -697,7 +708,7 @@ function openFile(file, source) {
   }
   const download = fileButton("download","Descargar",()=>{
     if (source) downloadFile(file);
-    else command("export",{format:file.ext,content:file.code,title:file.name});
+    else exportContent(file.ext,file.code,file.name);
   });
   download.append("Descargar");
   head.append(fileButton("copy","Copiar",()=>mdHandlers.copy(file.code)),download);
@@ -1226,8 +1237,8 @@ function startChat() {
             ? "Modo Code: eres un ingeniero de software senior. Entrega código completo y funcional en bloques con el lenguaje indicado, explica las decisiones en pocas líneas y pregunta solo lo imprescindible. "
             : "") +
           (prefs.instructions || defaultPrefs.instructions) +
-          (/\b(pdf|docx|word)\b/i.test(messages.at(-1)?.content || "")
-            ? " Para entregar un PDF o Word, escribe el texto del documento en un bloque Markdown delimitado por tres acentos graves con etiqueta pdf o docx. Milo lo convierte al descargar. "
+          (/\b(pdf|docx?|word|xlsx?|excel|pptx?|powerpoint)\b/i.test(messages.at(-1)?.content || "")
+            ? " Para entregar un PDF o Word, escribe el texto del documento en un bloque Markdown delimitado por tres acentos graves con etiqueta pdf o docx. Para Excel usa un bloque xlsx con datos CSV. Para PowerPoint usa un bloque pptx con título en la primera línea de cada diapositiva y separa diapositivas con --- en una línea sola. Milo convierte los formatos al descargar. "
             : "") +
           folderPrompt() +
           ghPrompt(),

@@ -13,7 +13,7 @@ import java.util.zip.ZipOutputStream;
 final class Exporter {
   private Exporter() {}
 
-  static final String[] FORMATS = {"md", "txt", "html", "docx", "pdf"};
+  static final String[] FORMATS = {"md", "txt", "html", "docx", "pdf", "xlsx", "pptx"};
 
   static String mime(String format) {
     switch (format) {
@@ -25,6 +25,10 @@ final class Exporter {
         return "text/plain";
       case "html":
         return "text/html";
+      case "xlsx":
+        return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+      case "pptx":
+        return "application/vnd.openxmlformats-officedocument.presentationml.presentation";
       case "docx":
         return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
       case "pdf":
@@ -57,6 +61,9 @@ final class Exporter {
   static byte[] export(String markdown, String format) throws IOException {
     String text = markdown == null ? "" : markdown.replace("\r\n", "\n");
     switch (format) {
+      case "xlsx":
+      case "pptx":
+        return java.util.Base64.getDecoder().decode(text);
       case "raw":
       case "md":
         return (format.equals("raw") ? markdown : text).getBytes(StandardCharsets.UTF_8);

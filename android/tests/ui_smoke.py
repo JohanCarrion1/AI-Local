@@ -1,4 +1,7 @@
 """Exercise the real offline UI with a mock native boundary; no external writes."""
+import base64
+import io
+import zipfile
 import functools
 import http.server
 import json
@@ -415,6 +418,16 @@ with sync_playwright() as p:
     for i,fmt in [(-2,'pdf'),(-1,'docx')]:
         files.locator('.file-download').nth(i).click()
         assert files.evaluate('calls.at(-1)[1].format') == fmt
+
+    files.locator('#prompt').fill('Excel y PowerPoint')
+    files.locator('#send').click()
+    deliver(files,'```excel\nMes,Total\nEnero,52\n```\n\n```pptx\nInforme\nDatos\n---\nVentas\nResultados\n```')
+    for i,fmt,part,value in [(-2,'xlsx','xl/worksheets/sheet1.xml',b'Enero'),(-1,'pptx','ppt/slides/slide2.xml',b'Ventas')]:
+        files.locator('.file-download').nth(i).click()
+        files.wait_for_function("fmt=>calls.at(-1)[1].format===fmt",arg=fmt)
+        data=base64.b64decode(files.evaluate('calls.at(-1)[1].content'))
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            assert archive.testzip() is None and value in archive.read(part)
 
     # Rich Markdown: no raw symbols, coloured code, tables, special tokens removed, never HTML injection.
     md=browser.new_page(viewport={'width':390,'height':844})

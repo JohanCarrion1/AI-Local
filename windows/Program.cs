@@ -16,6 +16,8 @@ static class Program {
     [STAThread]
     static int Main(string[] args) {
         bool test = args.Contains("--smoke");
+        if (test) AppDomain.CurrentDomain.UnhandledException += (_,e) =>
+            File.WriteAllText(Path.Combine(Path.GetTempPath(),"nexo-smoke.log"),e.ExceptionObject.ToString());
         ApplicationConfiguration.Initialize();
         string bundle = Path.Combine(Path.GetTempPath(),"Milo-"+Guid.NewGuid().ToString("N"));
         try {
@@ -179,7 +181,7 @@ sealed partial class Studio : Form {
             throw new Exception("Ruta de GitHub no permitida.");
         using var req=new HttpRequestMessage(new HttpMethod(method),"https://api.github.com"+path);
         req.Headers.Authorization=new AuthenticationHeaderValue("Bearer",auth);
-        req.Headers.UserAgent.ParseAdd("Milo-Studio/2.15.7");
+        req.Headers.UserAgent.ParseAdd("Milo-Studio/2.15.8");
         if(body!=null)req.Content=new StringContent(body.ToJsonString(),Encoding.UTF8,"application/json");
         using var res=await http.SendAsync(req);
         if(res.StatusCode==HttpStatusCode.NotFound)throw new Exception("GitHub no encontró la ruta. Comprueba la rama y los permisos.");

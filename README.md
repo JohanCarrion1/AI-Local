@@ -1,4 +1,4 @@
-# Milo 2.15.7 · Android y Windows
+# Milo 2.15.8 · Android y Windows
 
 Milo es el nuevo nombre de Nexo. La actualización para Android conserva el paquete `com.ailocal.app`, la firma de desarrollo, las preferencias, los modelos y las conversaciones. Cuatro piezas cerámicas iluminadas en ámbar identifican ambas ediciones.
 
@@ -192,7 +192,7 @@ En Ajustes hay un interruptor. Apagado (por defecto), los Qwen3 híbridos recibe
 
 ## Archivos de código desde cualquier modelo
 
-Cada bloque muestra el formato y permite descargar, maximizar o copiar su contenido. En la vista ampliada usa la flecha para volver al chat. El botón de tres puntos junto a Milo abre la respuesta completa para copiarla o exportarla en PDF, Word, Markdown, HTML o texto.
+Cada bloque muestra el formato y permite descargar, maximizar o copiar su contenido. En la vista ampliada usa la flecha para volver al chat. El botón de tres puntos junto a Milo abre la respuesta completa para copiarla o exportarla en PDF, Word, Excel, PowerPoint, Markdown, HTML o texto. Para Excel usa una tabla Markdown o CSV en un bloque xlsx. Para PowerPoint usa un bloque pptx y separa las diapositivas con una línea de tres guiones. Ambos se generan sin conexión con PptxGenJS 4.0.1 y JSZip 3.10.1 (licencias en assets/vendor).
 
 ## Chat estilo conversación, adjuntos y carpeta (2.10)
 

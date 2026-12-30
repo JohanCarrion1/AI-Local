@@ -1614,3 +1614,10 @@ dialog.settings-dialog .dialog-heading {
   flex: 1; min-height: 0; overflow: auto; margin: 0; border: 0; background: none;
   white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px;
 }
+
+#printDocument { display: none; }
+@media print {
+  html, body { height: auto; overflow: visible; background: white; color: black; }
+  body > :not(#printDocument), dialog::backdrop { display: none !important; }
+  #printDocument { display: block; font: 12pt/1.5 Arial; white-space: pre-wrap; overflow-wrap: anywhere; }
+}
