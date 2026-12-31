@@ -300,45 +300,78 @@
           <label for="contrastMode"><strong>Alto contraste</strong><small>Refuerza el texto secundario y los bordes.</small></label>
           <select id="contrastMode"><option value="system">Sistema</option><option value="on">Activado</option><option value="off">Desactivado</option></select>
         </div>
-        <div class="visual-setting">
-          <div><strong>Acento</strong><small>Color de los controles y elementos resaltados.</small></div>
-        <div
-          id="colorChoices"
-          class="color-choices"
-          role="group"
-          aria-label="Color de acento"
-        >
-          <button
-            data-accent="#ff9a62"
-            class="swatch orange"
-            aria-label="Naranja"
-            title="Naranja"
-          ></button
-          ><button
-            data-accent="#8db9ee"
-            class="swatch blue"
-            aria-label="Azul"
-            title="Azul"
-          ></button
-          ><button
-            data-accent="#b9a0ec"
-            class="swatch violet"
-            aria-label="Violeta"
-            title="Violeta"
-          ></button
-          ><button
-            data-accent="#e49db2"
-            class="swatch rose"
-            aria-label="Rosa"
-            title="Rosa"
-          ></button
-          ><button
-            data-accent="#bcb8b1"
-            class="swatch neutral"
-            aria-label="Neutro"
-            title="Neutro"
-          ></button>
-        </div>
+        <div class="visual-setting accent-setting">
+          <div><strong>Acento</strong><small>Se aplica a tus mensajes enviados y a los controles de Milo.</small></div>
+          <div id="colorChoices" class="color-choices" role="group" aria-label="Color de acento">
+            <button data-accent="#ff9a62" class="swatch" aria-label="Naranja" title="Naranja"></button>
+            <button data-accent="#ffdf43" class="swatch" aria-label="Amarillo" title="Amarillo"></button>
+            <button data-accent="#d4a337" class="swatch" aria-label="Dorado" title="Dorado"></button>
+            <button data-accent="#35c77b" class="swatch" aria-label="Verde" title="Verde"></button>
+            <button data-accent="#307bff" class="swatch" aria-label="Azul" title="Azul"></button>
+            <button data-accent="#8db9ee" class="swatch" aria-label="Celeste" title="Celeste"></button>
+            <button data-accent="#b9a0ec" class="swatch" aria-label="Violeta" title="Violeta"></button>
+            <button data-accent="#e49db2" class="swatch" aria-label="Rosa" title="Rosa"></button>
+            <button data-accent="#bcb8b1" class="swatch" aria-label="Neutro" title="Neutro"></button>
+          </div>
+          <details class="accent-picker">
+            <summary>Paleta de colores</summary>
+            <fieldset class="color-palette">
+              <legend>Tu color</legend>
+              <div
+                id="colorPlane"
+                class="color-plane"
+                aria-label="Paleta de saturación y brillo"
+              >
+                <span id="colorCursor" class="color-cursor"></span>
+              </div>
+              <label for="colorHue">Tono</label>
+              <input
+                id="colorHue"
+                class="hue-slider"
+                type="range"
+                min="0"
+                max="360"
+                value="22"
+              />
+              <div class="color-fine">
+                <label
+                  >Saturación<input
+                    id="colorSaturation"
+                    type="range"
+                    min="0"
+                    max="100"
+                    value="48"
+                /></label>
+                <label
+                  >Brillo<input
+                    id="colorValue"
+                    type="range"
+                    min="0"
+                    max="100"
+                    value="90"
+                /></label>
+              </div>
+              <label class="custom-color" for="customAccent"
+                >Código HEX
+                <input
+                  id="customAccent"
+                  type="text"
+                  value="#ff9a62"
+                  maxlength="7"
+                  spellcheck="false"
+                  autocapitalize="off"
+                  autocomplete="off"
+                  inputmode="text"
+                  pattern="#[0-9a-fA-F]{6}"
+                />
+              </label>
+              <small
+                >Desliza en la paleta o escribe cualquier color. Se guarda al
+                elegirlo.</small
+              >
+            </fieldset>
+          </details>
+          <div class="accent-preview">Así se ven tus mensajes</div>
         </div>
         <div class="visual-setting">
           <label for="visualBackground"><strong>Fondo</strong><small>Color de la superficie principal.</small></label>
@@ -355,61 +388,7 @@
             <select id="chatTextScale"><option value="100">Normal</option><option value="112">Grande</option><option value="125">Muy grande</option></select>
           </div>
           <button id="resetVisualColors" class="quiet" type="button">Restablecer fondo y texto</button>
-        <fieldset class="color-palette">
-          <legend>Tu color</legend>
-          <div
-            id="colorPlane"
-            class="color-plane"
-            aria-label="Paleta de saturación y brillo"
-          >
-            <span id="colorCursor" class="color-cursor"></span>
-          </div>
-          <label for="colorHue">Tono</label>
-          <input
-            id="colorHue"
-            class="hue-slider"
-            type="range"
-            min="0"
-            max="360"
-            value="22"
-          />
-          <div class="color-fine">
-            <label
-              >Saturación<input
-                id="colorSaturation"
-                type="range"
-                min="0"
-                max="100"
-                value="48"
-            /></label>
-            <label
-              >Brillo<input
-                id="colorValue"
-                type="range"
-                min="0"
-                max="100"
-                value="90"
-            /></label>
-          </div>
-          <label class="custom-color" for="customAccent"
-            >Código HEX
-            <input
-              id="customAccent"
-              type="text"
-              value="#ff9a62"
-              maxlength="7"
-              spellcheck="false"
-              autocapitalize="off"
-              autocomplete="off"
-              inputmode="text"
-              pattern="#[0-9a-fA-F]{6}"
-            />
-          </label>
-          <small
-            >Desliza en la paleta o escribe cualquier color. Se guarda al
-            elegirlo.</small
-          >
-        </fieldset>
+
         </details>
       </section>
       <section class="settings-group" data-settings-panel="models" data-label="Modelos">
@@ -742,7 +721,7 @@
       <footer class="settings-footer">
       <small id="settingsStatus" role="status"
         >Los ajustes se guardan en este dispositivo.</small
-      ><small class="version">Milo · 2.16.2</small>
+      ><small class="version">Milo · 2.16.3</small>
       </footer>
     </dialog>
     <dialog

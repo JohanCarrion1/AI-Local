@@ -71,7 +71,7 @@ with sync_playwright() as p:
     page.locator('#settingsSearch').press('Enter')
     assert page.locator('[data-settings-panel="appearance"]').is_visible()
     page.get_by_role('button', name='Violeta', exact=True).click()
-    page.locator('.appearance-advanced summary').click()
+    page.locator('.accent-picker summary').click()
     page.locator('[data-theme-choice=light]').click()
     assert page.locator('html').get_attribute('data-mode') == 'light'
     assert page.evaluate('calls.filter(c=>c[0]==="appearance").at(-1)[1].light')
@@ -147,6 +147,26 @@ with sync_playwright() as p:
     page.reload();page.evaluate('(s)=>receive("state",s)', state)
     assert page.evaluate('store.sessions.length')==2
     assert page.evaluate('current.id')==first_id
+
+    # A single accent feeds controls, preview and existing bubbles. Contrast follows the color.
+    settings(page, 'appearance')
+    for name in ['Verde','Amarillo','Dorado','Naranja','Azul']:
+        swatch=page.get_by_role('button',name=name,exact=True)
+        swatch.click()
+        assert page.evaluate("""()=> {
+            const css = selector => getComputedStyle(document.querySelector(selector));
+            const color = css('.bubble.user').backgroundColor;
+            return color===css('.accent-preview').backgroundColor &&
+                color===css('[data-accent][aria-pressed=true]').backgroundColor &&
+                color==='rgb('+rgb(prefs.accent).join(', ')+')';
+        }""")
+    if not page.locator('.accent-picker').evaluate('e=>e.open'):
+        page.locator('.accent-picker summary').click()
+    page.locator('#customAccent').fill('#103252')
+    page.locator('#closeSettings').click()
+    page.reload();page.evaluate('(s)=>receive("state",s)', state)
+    assert page.locator('.bubble.user').evaluate('e=>getComputedStyle(e).backgroundColor')=='rgb(16, 50, 82)'
+    assert page.locator('.bubble.user .message-text').evaluate('e=>getComputedStyle(e).color')=='rgb(255, 255, 255)'
 
     # Existing model catalog and realistic resource estimates remain functional.
     navigate(page,'library')

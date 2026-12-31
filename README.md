@@ -1,4 +1,4 @@
-# Milo 2.16.2 · Android y Windows
+# Milo 2.16.3 · Android y Windows
 
 Milo es el nuevo nombre de Nexo. La actualización para Android conserva el paquete `com.ailocal.app`, la firma de desarrollo, las preferencias, los modelos y las conversaciones. Cuatro piezas cerámicas iluminadas en ámbar identifican ambas ediciones.
 
@@ -25,6 +25,8 @@ Perfil → Servidor de IA → introduce la URL base de llama.cpp, prueba la cone
 En Perfil conecta un token limitado a los repositorios necesarios. Para subir varios archivos de texto elige repositorio y rama. Abre **Subir varios archivos**, añade archivos o cambios del editor, revisa rutas y confirma. Milo crea un árbol y un commit, comprueba el padre y avanza la referencia sin forzar. Eliminar archivos requiere marcarlos en el editor y confirmar el commit. También se pueden crear repositorios, ramas y PR, ver commits, issues, PR y ejecuciones recientes, y solicitar flujos con workflow_dispatch. La actualización de flujos, las ramas protegidas y los permisos dependen de GitHub.
 
 ## Interfaz y personalización
+
+En **Apariencia → Acento**, elige un tono o abre **Paleta de colores** para ajustar el color o escribir su código HEX. La vista previa, los controles y los mensajes que enviaste se actualizan juntos. El texto de las burbujas cambia entre blanco y negro según el contraste.
 
 La app abre directamente el chat. En el menú lateral, pulsa **Nuevo chat** junto a **Conversaciones**. El historial de Chat y Code muestra cada conversación a partir del primer mensaje enviado. Abrir una conversación vacía no añade una fila. La conversación única de 2.2 se migra automáticamente al historial local.
 

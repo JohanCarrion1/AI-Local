@@ -2439,7 +2439,7 @@ function applyTheme(syncColor = true) {
   style.setProperty(
     "--accent-ink",
     contrast(c, [0, 0, 0]) >= contrast(c, [255, 255, 255])
-      ? "#171514"
+      ? "#000000"
       : "#ffffff",
   );
   $("customAccent").value = prefs.accent;
@@ -2487,14 +2487,14 @@ $("displayName").oninput = () => {
   searchSettings();
   if (!messages.length) renderChat();
 };
-document.querySelectorAll("[data-accent]").forEach(
-  (b) =>
-    (b.onclick = () => {
-      prefs.accent = b.dataset.accent;
-      savePrefs();
-      applyTheme();
-    }),
-);
+document.querySelectorAll("[data-accent]").forEach(b => {
+  b.style.backgroundColor = b.dataset.accent;
+  b.onclick = () => {
+    prefs.accent = b.dataset.accent;
+    savePrefs();
+    applyTheme();
+  };
+});
 $("customAccent").oninput = () => {
   const color = $("customAccent").value;
   if (/^#[0-9a-f]{6}$/i.test(color)) {
@@ -2503,6 +2503,7 @@ $("customAccent").oninput = () => {
     applyTheme();
   }
 };
+$("customAccent").onblur = () => { $("customAccent").value = prefs.accent; };
 $("defaultModel").onchange = () => {
   prefs.defaultModel = $("defaultModel").value;
   prefs.defaultModels = { ...prefs.defaultModels, chat: prefs.defaultModel };

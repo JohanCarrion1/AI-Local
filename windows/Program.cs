@@ -233,7 +233,7 @@ sealed partial class Studio : Form {
             throw new Exception("Ruta de GitHub no permitida.");
         using var req=new HttpRequestMessage(new HttpMethod(method),"https://api.github.com"+path);
         req.Headers.Authorization=new AuthenticationHeaderValue("Bearer",auth);
-        req.Headers.UserAgent.ParseAdd("Milo-Studio/2.16.2");
+        req.Headers.UserAgent.ParseAdd("Milo-Studio/2.16.3");
         if(body!=null)req.Content=new StringContent(body.ToJsonString(),Encoding.UTF8,"application/json");
         using var res=await http.SendAsync(req);
         if(res.StatusCode==HttpStatusCode.NotFound)throw new Exception("GitHub no encontró la ruta. Comprueba la rama y los permisos.");

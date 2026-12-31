@@ -320,8 +320,15 @@ h3 {
   display: block;
   margin-bottom: 7px;
 }
+.bubble.user, .accent-preview {
+  color: var(--accent-ink);
+  background: var(--accent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 15%, transparent);
+}
+.bubble.user .version-nav, .bubble.user .quiet, .bubble.user .message-photo small,
+.bubble.user .file-chips .chip { color:inherit; }
+.bubble.user .file-chips .chip { background: #80808033; }
 .bubble.user {
-  background: var(--raised);
   padding: 12px 17px;
   border-radius: 18px;
   margin-left: 32px;
@@ -951,21 +958,16 @@ dialog p {
   outline: 2px solid var(--ink);
   outline-offset: 3px;
 }
-.orange {
-  background: #e5a078;
+.visual-setting.accent-setting { grid-template-columns:minmax(0,1fr); gap:10px; }
+.accent-setting .color-choices { gap:12px; padding:5px 4px; }
+.accent-preview { justify-self:end; padding:7px 13px; font-size:14px; border-radius:16px 16px 5px 16px; }
+.accent-picker summary { display:flex; align-items:center; gap:10px; cursor:pointer; min-height:40px; }
+.accent-picker summary::before {
+  content:""; width:23px; height:23px; border-radius:50%;
+  background:conic-gradient(#fa5665,#ffcc49,#4bdd99,#41a7ff,#b06afb,#fa5665);
 }
-.blue {
-  background: #8db9ee;
-}
-.violet {
-  background: #b9a0ec;
-}
-.rose {
-  background: #e49db2;
-}
-.neutral {
-  background: #bcb8b1;
-}
+.accent-picker summary::after { content:""; width:7px; height:7px; border:solid var(--muted); border-width:1.5px 1.5px 0 0; transform:rotate(45deg); }
+.accent-picker[open] summary::after { transform:rotate(135deg); }
 .custom-color {
   display: flex;
   align-items: center;
@@ -1550,7 +1552,7 @@ dialog.settings-dialog .dialog-heading {
 :root[data-mascot="off"] .milo-kitten-welcome,
 :root[data-mascot="off"] #kitten-companion { display: none; }
 @media (max-width: 680px) {
-  .visual-setting:has(#colorChoices) { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .visual-setting.accent-setting { gap: 8px; }
 }
 
 /* Keep the conversation in its own scroll area, clear of both controls. */
