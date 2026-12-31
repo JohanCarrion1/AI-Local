@@ -16,20 +16,58 @@ sealed partial class Studio {
         if(console.TextLength>250000)console.Clear();
         console.AppendText(msg+Environment.NewLine);console.ScrollToCaret();
     }
+    readonly SplitContainer split=new(){Dock=DockStyle.Fill,Width=1350,SplitterDistance=860,SplitterWidth=5};
+    readonly SplitContainer left=new(){Dock=DockStyle.Fill,Orientation=Orientation.Horizontal,Height=800,SplitterDistance=530};
+    readonly SplitContainer top=new(){Dock=DockStyle.Fill,Width=840,SplitterDistance=225};
+    bool settingsVisible, wasHidden;
+    string lastLayout="";
+    void SettingsLayout(bool open) {
+        if (settingsVisible==open) return;
+        settingsVisible=open;
+        if (open) wasHidden=split.Panel1Collapsed;
+        split.Panel1Collapsed=open || wasHidden;
+    }
+    void ApplyStudioOptions(JsonObject p) {
+        bool EnabledOption(string name,bool fallback=true)=>p[name]?.GetValue<bool>()??fallback;
+        string font=Val(p,"editorFont") switch {
+            "Cascadia Mono"=>"Cascadia Mono", "Courier New"=>"Courier New", _=>"Consolas"
+        };
+        if (!int.TryParse(Val(p,"editorSize"),out int size)) size=11;
+        size=Math.Clamp(size,10,18);
+        if (editor.Font.Name!=font || editor.Font.Size!=size) editor.Font=new Font(font,size);
+        editor.WordWrap=EnabledOption("editorWrap",false);
+        editor.AcceptsTab=EnabledOption("editorTabs");
+        console.WordWrap=EnabledOption("consoleWrap");
+        top.Panel1Collapsed=!EnabledOption("showTree");
+        left.Panel2Collapsed=!EnabledOption("showConsole");
+        var layout=Val(p,"studioWidth");
+        if (lastLayout!=layout) {
+            lastLayout=layout;
+            var ratio=layout switch {"Más editor"=>0.70, "Más chat"=>0.43, _=>0.59};
+            split.SplitterDistance=(int)(split.Width*ratio);
+        }
+        bool light=Val(p,"studioTheme")=="Claro", night=Val(p,"studioTheme")=="Medianoche";
+        var surface=light?Color.FromArgb(245,244,242):night?Color.FromArgb(24,31,49):Color.FromArgb(36,34,33);
+        var ink=light?Color.FromArgb(38,35,32):Color.FromArgb(242,239,235);
+        var canvas=light?Color.White:night?Color.FromArgb(14,19,32):Color.FromArgb(25,24,23);
+        foreach (Control item in new Control[]{files,editor,console,query,caption}) {
+            item.BackColor=item==editor || item==console ? canvas : surface;
+            item.ForeColor=ink;
+        }
+        caption.ForeColor=light?Color.SaddleBrown:night?Color.LightSkyBlue:Color.FromArgb(255,166,112);
+        split.BackColor=left.BackColor=top.BackColor=surface;
+        if (MainMenuStrip!=null) {MainMenuStrip.BackColor=surface; MainMenuStrip.ForeColor=ink;}
+    }
     void SetupWorkspace() {
-        var split=new SplitContainer{Dock=DockStyle.Fill,Width=1350,SplitterDistance=860,SplitterWidth=5};
-        var left=new SplitContainer{Dock=DockStyle.Fill,Orientation=Orientation.Horizontal,Height=800,SplitterDistance=530};
-        var top=new SplitContainer{Dock=DockStyle.Fill,Width=840,SplitterDistance=225};
         split.Panel1.Controls.Add(left);split.Panel2.Controls.Add(view);
         left.Panel1.Controls.Add(top); left.Panel2.Controls.Add(console);
         top.Panel1.Controls.Add(files);top.Panel1.Controls.Add(query);
         top.Panel2.Controls.Add(editor);top.Panel2.Controls.Add(caption);
-        foreach(Control c in new Control[]{files,editor,console,query,caption}){
-            c.BackColor=Color.FromArgb(22,30,30);c.ForeColor=Color.Gainsboro;
-            c.Font=new Font("Consolas",10.5f);
-        }
-        editor.BackColor=Color.FromArgb(15,21,22);console.ForeColor=Color.FromArgb(141,235,189);
-        caption.ForeColor=console.ForeColor;
+        console.Font=new Font("Consolas",10.5f);
+        files.Font=query.Font=caption.Font=new Font("Segoe UI",10);
+        files.ItemHeight=26; files.ShowLines=false; files.BorderStyle=BorderStyle.None;
+        editor.BorderStyle=console.BorderStyle=BorderStyle.None;
+        caption.Height=36;caption.TextAlign=ContentAlignment.MiddleLeft;
         files.BeforeExpand+=(_,e)=>{if(e.Node?.Tag is string dir)Populate(e.Node.Nodes,dir);};
         files.NodeMouseDoubleClick+=(_,e)=>Guard(()=>{if(e.Node.Tag is string f && File.Exists(f))OpenText(f);});
         query.KeyDown+=async(_,e)=>{if(e.KeyCode==Keys.Enter){e.SuppressKeyPress=true;await Search();}};
@@ -83,7 +121,12 @@ sealed partial class Studio {
             Send("attachment",new{status="ok",name=Path.GetFileName(file),text});
         });
         Add(ai,"Mostrar u ocultar editor",()=>split.Panel1Collapsed=!split.Panel1Collapsed,Keys.Control|Keys.E);
+        var options=Group("Configuración");
+        Add(options,"Ajustes de Milo",()=>Send("preferences",new{}),Keys.Control|Keys.Oemcomma);
+        Add(options,"Editor y consola",()=>Send("preferences",new{panel="studio"}));
+        Add(options,"Descargar modelos",()=>Send("browseCatalog",new{}));
         Controls.Add(split);Controls.Add(menu);MainMenuStrip=menu;
+        ApplyStudioOptions(new JsonObject());
         FormClosing+=(_,e)=>{if(!smoke&&!CanLeave())e.Cancel=true;};
         Log("MILO STUDIO   /   Windows x64\nProyecto → Abrir carpeta    ·    Modelo → Abrir GGUF local o configurar llama.cpp\nGit usa las credenciales de Git para Windows. El perfil del chat usa la API de GitHub.");
     }

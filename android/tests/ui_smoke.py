@@ -26,10 +26,10 @@ def navigate(page, destination, literal=False):
     page.locator('#menuToggle').click()
     page.locator(f'#drawer [data-page="{destination}"], #drawer [data-section="{destination}"]').click()
 
-def settings(page, panel="profile"):
+def settings(page, panel=None):
     page.locator('#menuToggle').click()
     page.locator('#profileButton').click()
-    if panel != 'profile':
+    if panel:
         page.locator(f'#settingsNav [data-target="{panel}"]').click()
 
 def deliver(page, text):
@@ -60,16 +60,16 @@ with sync_playwright() as p:
     assert not page.locator('#drawer').is_visible()
     assert page.locator('#menuToggle').get_attribute('aria-expanded') == 'false'
 
-    settings(page)
+    settings(page,'profile')
     page.locator('#displayName').fill('<img src=x onerror=alert(1)>')
     assert page.locator('#messages h1 img').count() == 0
     assert page.locator('.welcome .milo-kitten canvas').count()==1
     page.locator('#displayName').fill('Johan')
+    page.locator('#settingsBack').click()
     page.locator('#settingsSearch').fill('acento')
     assert page.locator('#settingsNav button').count()==1
     page.locator('#settingsSearch').press('Enter')
     assert page.locator('[data-settings-panel="appearance"]').is_visible()
-    page.locator('#settingsSearch').fill('')
     page.get_by_role('button', name='Violeta', exact=True).click()
     page.locator('.appearance-advanced summary').click()
     page.locator('[data-theme-choice=light]').click()
@@ -95,10 +95,13 @@ with sync_playwright() as p:
     page.select_option('#contrastMode','on')
     assert page.locator('html').get_attribute('data-high-contrast')=='true'
     page.select_option('#contrastMode','system')
+    page.locator('#settingsBack').click()
+    page.locator('#settingsSearch').fill('')
     page.locator('#settingsNav [data-target=models]').click()
     page.select_option('#defaultModelCode','qwen7');assert page.evaluate('prefs.defaultModels.code')=='qwen7'
     page.select_option('#contextTokens','2048')
     page.select_option('#responseTokens','1024')
+    page.locator('#settingsBack').click()
     page.locator('#settingsNav [data-target=personal]').click()
     page.locator('#instructions').fill('Responde en español, con ejemplos claros.')
     page.locator('#closeSettings').click()
@@ -178,6 +181,59 @@ with sync_playwright() as p:
     assert rec and page.evaluate('(id)=>{const m=state.models.find(x=>x.id===id);return m.kind!=="reasoning"&&assessModel(m).estimate.upper<=state.ram*.45}',rec)
     assert page.evaluate('()=>{state.ram=0;return recommendedModelId()}') is None
 
+    # Persist reading, keyboard, export and code preferences, checking live effects after reload.
+    opts=browser.new_page(viewport={'width':390,'height':844})
+    opts.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};localStorage.setItem("auren.section","code");')
+    opts.goto('http://127.0.0.1:8765')
+    opts.evaluate('(s)=>receive("state",s)', state)
+    settings(opts)
+    assert opts.locator('#settings.at-index').is_visible()
+    assert not opts.locator('#settingsNav [data-target=studio]').count()
+    for category, changes in {
+        'profile': {'displayName':'Ana'},
+        'personal': {'privateGreeting':True},
+        'reading': {'chatFont':'Serif','lineSpace':'Amplio','userSide':'Izquierda','bubbleSpace':'Reducido','chatWidth':'Estrecho','historyOrder':'Alfabético','searchMessages':True,'autoFollow':False},
+        'codeStyle': {'codeSize':'Grande','wrapCode':True,'highlightCode':False,'tabWidth':'4','exportType':'Word'},
+        'voice': {'readCode':False},
+        'keyboard': {'capitalize':False,'checkSpelling':False}
+    }.items():
+        opts.locator(f'#settingsNav [data-target="{category}"]').click()
+        for key,value in changes.items():
+            control=opts.locator('#'+key)
+            if isinstance(value,bool): control.set_checked(value)
+            elif key=='displayName': control.fill(value)
+            else: control.select_option(value)
+        opts.locator('#settingsBack').click()
+    opts.locator('#closeSettings').click()
+    opts.reload()
+    opts.evaluate('(s)=>receive("state",s)',state)
+    assert opts.evaluate('prefs.name==="Ana" && !prefs.autoFollow && prefs.historyOrder==="Alfabético"')
+    assert 'Ana' not in opts.locator('.welcome h1').inner_text()
+    assert opts.evaluate('!$("prompt").spellcheck && $("prompt").getAttribute("autocapitalize")==="off"')
+    opts.locator('#prompt').fill('Mi pregunta')
+    opts.locator('#send').click()
+    deliver(opts,'Respuesta secreta\n\n```python\ndef test():\n    return 1\n```')
+    assert opts.evaluate("""() => {
+        const css=sel=>getComputedStyle(document.querySelector(sel));
+        const c=css('.message-code'), msg=css('.assistant .message-text');
+        return c.fontSize==='15px' && c.tabSize==='4' && c.whiteSpace==='pre-wrap'
+          && css('.message-code .tk-k').color===c.color && msg.fontFamily.includes('Georgia')
+          && parseFloat(msg.lineHeight)===2*parseFloat(msg.fontSize)
+          && css('.bubble.user').marginLeft==='0px' && css('.bubble').marginBottom==='12px'
+          && css('#chat').maxWidth==='680px';
+    }""")
+    opts.locator('.file-more').click()
+    assert opts.locator('.file-viewer select').input_value()=='docx'
+    opts.locator('.file-back').click()
+    settings(opts,'voice')
+    opts.locator('#speakLast').click()
+    assert opts.evaluate('calls.at(-1)[1].text')=='Respuesta secreta'
+    opts.locator('#closeSettings').click()
+    opts.locator('#menuToggle').click()
+    opts.locator('#historySearch').fill('secreta')
+    assert opts.locator('.history-item').count()==1
+    opts.close()
+
     # Explicit preferred-model auto-loading is persistent and happens only once per launch.
     settings(page, 'models')
     page.locator('#autoLoad').check()
@@ -213,7 +269,9 @@ with sync_playwright() as p:
     page.locator('.to-github').last.click();page.locator('#confirmYes').click()
     assert page.locator('#editor').input_value()=='const x = 1;'
 
-    # Back returns to chat, then closes drawer/settings without leaving the app.
+    # Back from a detail opens the settings index first.
+    assert page.evaluate('handleBack()')
+    assert page.locator('#settings.at-index').is_visible()
     assert page.evaluate('handleBack()')
     assert page.locator('#chat').is_visible()
     page.locator('#menuToggle').click();assert page.evaluate('handleBack()')
@@ -777,6 +835,7 @@ with sync_playwright() as p:
     remote.locator('#usePhone').click()
     assert remote.evaluate('remoteModel()===null')
     remote.evaluate('receive("repos",[{full_name:"demo/app",default_branch:"dev"}])')
+    remote.locator('#settingsBack').click()
     remote.locator('#settingsNav [data-target=github]').click()
     remote.select_option('#repoSelect','demo/app')
     remote.evaluate('stageFile("src/app.js","const x = 1;");stageFile("README.md","demo")')

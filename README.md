@@ -1,6 +1,12 @@
-# Milo 2.16.0 · Android y Windows
+# Milo 2.16.1 · Android y Windows
 
 Milo es el nuevo nombre de Nexo. La actualización para Android conserva el paquete `com.ailocal.app`, la firma de desarrollo, las preferencias, los modelos y las conversaciones. Cuatro piezas cerámicas iluminadas en ámbar identifican ambas ediciones.
+
+## Configuración
+
+Abre tu perfil al pie del menú. El buscador encuentra categorías y opciones. En el teléfono, la flecha vuelve a la lista. En una ventana amplia, la lista permanece a la izquierda. Conversaciones controla la lectura y el historial. Código y archivos permite ajustar las líneas, el tamaño de letra, las tabulaciones, el resaltado y el formato de exportación. Por defecto, el código se desplaza horizontalmente.
+
+En Windows, Ctrl + coma abre Configuración. En Editor de Windows puedes elegir el tema, la fuente, la distribución y qué paneles mostrar. El catálogo de Chat y Code descarga modelos en el equipo y verifica el tamaño y el SHA-256. Imágenes está disponible en Android. Usa Código + fotos para elegir un modelo con proyector. Los adjuntos de Office admiten DOCX, XLSX y PPTX. Los PDF requieren texto extraíble y un tamaño máximo de 8 MiB. La cantidad de texto enviada depende del espacio disponible en el contexto.
 
 ## Instalación
 

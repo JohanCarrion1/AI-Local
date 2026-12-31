@@ -320,6 +320,7 @@ window.handleBack = () => {
   if (viewer) { viewer.close(); return true; }
   for (const id of ["confirm", "modelPicker", "settings"])
     if ($(id).open) {
+      if (id === "settings" && window.MiloSettings.back()) return true;
       if (id === "modelPicker") resumeAfterLoad = false;
       $(id).close();
       return true;
@@ -344,9 +345,11 @@ function renderHistory() {
   root.replaceChildren();
   const items = store.sessions
     .slice()
-    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .sort((a,b) => prefs.historyOrder==="Alfabético" ? a.title.localeCompare(b.title,"es") :
+      prefs.historyOrder==="Más antiguas" ? a.updatedAt-b.updatedAt : b.updatedAt-a.updatedAt)
     .filter(
-      (s) => inSection(s) && s.title.toLocaleLowerCase("es").includes(query),
+      s => inSection(s) && (s.title.toLocaleLowerCase("es").includes(query) ||
+        (prefs.searchMessages && s.messages.some(m=>!m.hidden && m.content?.toLocaleLowerCase("es").includes(query)))),
     );
   for (const session of items) {
     const b = el(
@@ -831,7 +834,7 @@ function renderChat(streamOnly = false) {
   const stream = $("messages").querySelector(".streaming");
   if (streamOnly && stream && running && operationKind === "chat") {
     const root = $("messages");
-    const follow = root.scrollHeight - root.scrollTop - root.clientHeight < 100;
+    const follow = prefs.autoFollow !== false && root.scrollHeight - root.scrollTop - root.clientHeight < 100;
     const body = streamText();
     if (body !== stream.dataset.raw) {
       stream.dataset.raw = body;
@@ -844,7 +847,7 @@ function renderChat(streamOnly = false) {
   }
   updateWorkspace();
   const root = $("messages"),
-    follow = root.scrollHeight - root.scrollTop - root.clientHeight < 100,
+    follow = prefs.autoFollow !== false && root.scrollHeight - root.scrollTop - root.clientHeight < 100,
     oldTop = root.scrollTop;
   root.replaceChildren();
   const isWelcome = !messages.length && !answer && operationKind !== "chat" && !chatFailure;
@@ -858,10 +861,10 @@ function renderChat(streamOnly = false) {
         "h1",
         "",
         chatSection() === "code"
-          ? prefs.name
+          ? !prefs.privateGreeting && prefs.name
             ? "¿Qué programamos hoy, " + prefs.name + "?"
             : "¿Qué programamos hoy?"
-          : prefs.name
+          : !prefs.privateGreeting && prefs.name
             ? "¿En qué te ayudo, " + prefs.name + "?"
             : "¿Qué quieres crear hoy?",
       ),
@@ -921,7 +924,7 @@ function renderChat(streamOnly = false) {
         const actions = el("div", "message-actions");
         const title = m.content.split("\n",1)[0].replace(/[#*`]/g,"").trim().slice(0,60) || "Respuesta";
         b.querySelector("small").append(fileButton("more","Opciones de respuesta",() =>
-          openFile({name:title,code:m.content,ext:"pdf"})));
+          openFile({name:title,code:m.content,ext:({Word:"docx",Excel:"xlsx",PowerPoint:"pptx",Markdown:"md",HTML:"html",Texto:"txt"})[prefs.exportType] || "pdf"})));
         if (
           m === messages.at(-1) &&
           ["length", "context"].includes(m.finishReason)
@@ -2446,7 +2449,7 @@ function updateProfile() {
   $("profileName").textContent = name || "Mi perfil";
   $("avatar").textContent = [...(name || "T")][0].toLocaleUpperCase("es");
 }
-function openSettings(panel = "profile") {
+function openSettings(panel) {
   closeDrawer();
   $("displayName").value = prefs.name;
   $("autoLoad").checked = !!prefs.autoLoad;
@@ -2470,6 +2473,7 @@ $("displayName").oninput = () => {
   prefs.name = $("displayName").value.trim().slice(0, 40);
   savePrefs();
   updateProfile();
+  searchSettings();
   if (!messages.length) renderChat();
 };
 document.querySelectorAll("[data-accent]").forEach(

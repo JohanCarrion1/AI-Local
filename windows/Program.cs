@@ -98,6 +98,18 @@ sealed partial class Studio : Form {
                         if(loaded!="true") throw new Exception("No se recibió el catálogo de Windows.");
                         string settings=await core.ExecuteScriptAsync("openSettings('appearance'); document.querySelector('#settings').open && !document.querySelector('[data-settings-panel=appearance]').hidden && !document.querySelector('#settingsNav [data-target=resources]')");
                         if(settings!="true") throw new Exception("No se pudo abrir Apariencia en Windows.");
+                        await core.ExecuteScriptAsync("""
+                            showSettingsPanel('studio');
+                            for(const id of ['editorWrap','editorTabs','showTree','showConsole','consoleWrap']) $(id).click();
+                            for(const [id,value] of Object.entries({editorFont:'Courier New',editorSize:'14',studioTheme:'Claro',studioWidth:'Más chat'})){
+                                $(id).value=value; $(id).dispatchEvent(new Event('change'));
+                            }
+                            """);
+                        for(int attempt=0;attempt<40 && lastLayout!="Más chat";attempt++) await Task.Delay(100);
+                        if(!editor.WordWrap || editor.AcceptsTab || !top.Panel1Collapsed || !left.Panel2Collapsed ||
+                           console.WordWrap || !split.Panel1Collapsed || lastLayout!="Más chat" ||
+                           editor.Font.Size!=14 || editor.Font.Name!="Courier New" || editor.BackColor.ToArgb()!=Color.White.ToArgb())
+                            throw new Exception("Fallo de opciones de escritorio.");
                         await core.ExecuteScriptAsync("document.querySelector('#settings').close()");
                         if(!e.IsSuccess || ready!="true") throw new Exception("No se pudo iniciar la interfaz de escritorio. "+e.WebErrorStatus);
                         using (var doc = new ZipArchive(new MemoryStream(WordDocument("Prueba & <Milo>")))) {
@@ -197,7 +209,7 @@ sealed partial class Studio : Form {
             throw new Exception("Ruta de GitHub no permitida.");
         using var req=new HttpRequestMessage(new HttpMethod(method),"https://api.github.com"+path);
         req.Headers.Authorization=new AuthenticationHeaderValue("Bearer",auth);
-        req.Headers.UserAgent.ParseAdd("Milo-Studio/2.16.0");
+        req.Headers.UserAgent.ParseAdd("Milo-Studio/2.16.1");
         if(body!=null)req.Content=new StringContent(body.ToJsonString(),Encoding.UTF8,"application/json");
         using var res=await http.SendAsync(req);
         if(res.StatusCode==HttpStatusCode.NotFound)throw new Exception("GitHub no encontró la ruta. Comprueba la rama y los permisos.");
@@ -209,6 +221,8 @@ sealed partial class Studio : Form {
     async Task HandleCommand(string op,JsonObject p) {
         switch(op) {
             case "state":State();CatalogState();break;
+            case "settingsLayout":SettingsLayout(p["open"]!.GetValue<bool>());break;
+            case "studioOptions":ApplyStudioOptions(p);break;
             case "image": PickPhoto(Val(p,"sessionId"));break;
             case "clearImage": photoData=photoId="";break;
             case "download": case "openCatalog": case "cancel": case "delete":

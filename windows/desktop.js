@@ -21,6 +21,8 @@
    if(type==="apiResult"){wait.get(data.id)?.(data);wait.delete(data.id);return;}
    if(type==="account"){account=data;refresh();if(recoveringPending)applyInference({active:"",job:{}});return;}
    if(type==="catalog"){catalog=data;refresh();return;}
+   if(type==="preferences")return openSettings(data.panel);
+   if(type==="browseCatalog")return page("library");
    if(type==="configure")return openServer();
    if(type==="gguf"){
      engine=data;endpoint=data;if(data.modelId && currentPage==="library" && remoteModel())page("chat");serverLabel();renderChat();updateHeader();toast("Modelo listo.");return;

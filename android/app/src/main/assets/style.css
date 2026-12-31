@@ -1462,57 +1462,68 @@ dialog.settings-dialog[open] {
   padding: 0;
 }
 dialog.settings-dialog .dialog-heading {
-  position: static;
-  margin: 0;
-  padding: 13px 18px;
-  flex: 0 0 auto;
+  position: static; margin: 0; padding: 14px 18px; border: 0;
+  width: 100%; max-width: 1240px; align-self: center;
 }
+#settingsTitle { font-size: 23px; font-weight: 650; letter-spacing: -.6px; }
+#settings .dialog-heading > div { display: flex; align-items: center; gap: 12px; }
+#settings .dialog-heading .icon-button { margin: 0; border-radius: 50%; background: var(--raised); color: var(--ink); }
+#settingsBack, .at-index #settingsBack { display: none; }
 .settings-layout {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: 215px minmax(0, 1fr);
+  width: 100%; max-width: 1240px; align-self: center; flex: 1; min-height: 0;
+  display: grid; grid-template-columns: minmax(264px,29%) minmax(0,1fr);
 }
-.settings-index {
-  overflow: auto;
-  padding: 14px 12px;
-  border-right: 1px solid var(--line);
-  background: var(--surface);
-}
-#settingsSearch { width: 100%; margin: 0 0 10px; }
-#settingsNav { display: grid; gap: 4px; }
+.settings-index { overflow: auto; padding: 4px 14px 20px; }
+#settingsSearch { width: 100%; margin: 0 0 14px; border-radius: 14px; background: var(--surface); }
+#settingsNav { display: grid; gap: 16px; }
+.settings-card { border-radius: 18px; overflow: hidden; display: grid; gap: 1px; }
 #settingsNav button {
-  text-align: left;
-  color: var(--ink);
-  font: inherit;
-  padding: 8px 12px;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  background: transparent;
-  white-space: nowrap;
+  display:flex; align-items:center; text-align:left; padding:12px 13px; gap:12px;
+  min-height:50px; width:100%; border-radius:0; background:var(--surface); color:var(--ink);
 }
-#settingsNav button[aria-current="page"] {
-  color: var(--accent-text);
-  background: var(--accent-soft);
-  border-color: var(--accent-text);
+#settingsNav button:hover { background:var(--raised); }
+#settingsNav button:focus-visible { outline-offset:-3px; }
+#settingsNav button[aria-current=page] { background:var(--accent-soft); color:var(--accent-text); }
+#settingsNav svg { width:21px; height:21px; }
+#settingsNav svg:last-child { width:16px; color:var(--soft); margin-left:auto; }
+#settingsNav .avatar { flex-shrink:0; width:42px; height:42px; font-size:18px; }
+.settings-account { min-width:0; display:grid; }
+.settings-account strong, .settings-account small { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.settings-account small { color:var(--muted); font-size:12px; }
+.settings-content { overflow:auto; padding:0 clamp(16px,4vw,44px) 28px; outline:none; border-left:1px solid var(--line); }
+.settings-content > section { max-width:760px; margin:auto; border:none; }
+.settings-content h3 { font-size:21px; }
+.settings-content p { font-size:14px; line-height:1.5; }
+.settings-footer { display:flex; justify-content:space-between; padding:10px 16px; gap:12px; }
+.settings-footer .version { white-space:nowrap; margin:0; }
+#settings .option-row { margin:0; padding-block:14px; border-top:1px solid var(--line); color:var(--ink); font-size:14px; }
+#settings .option-row select { font-size:13px; }
+#settings input[type=checkbox] { accent-color:var(--accent); flex-shrink:0; }
+@media (min-width:760px) {
+  #settingsTitle { font-size:0; }
+  #settingsTitle::before { content:"Configuración"; font-size:24px; }
+  #settings.at-index .settings-layout { grid-template-columns:minmax(0,520px); justify-content:center; }
+  #settings.at-index .settings-content { display:none; }
 }
-.settings-content {
-  overflow: auto;
-  padding: 14px clamp(14px, 4vw, 38px) 28px;
-  outline: none;
+@media (max-width:759px) {
+  .settings-layout { display:flex; flex-direction:column; }
+  .settings-index,.settings-content { flex:1; border:0; padding:2px 12px 20px; }
+  #settings:not(.at-index) .settings-index, #settings.at-index .settings-content,
+  #settings .settings-content > section > h3:first-child { display:none; }
+  #settings:not(.at-index) #settingsBack { display:inline-flex; }
+  #settingsNav button { font-size:16px; min-height:52px; }
+  .settings-content > section { padding:12px 6px; }
 }
-.settings-content > section { max-width: 760px; margin-inline: auto; }
-.settings-content h3 { font-size: 1.35rem; }
-.settings-footer {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 18px;
-  border-top: 1px solid var(--line);
-  background: var(--surface);
+.reading-preview { padding:16px; background:var(--surface); border-radius:14px; margin-bottom:16px; }
+#chat { max-width:var(--reading-width,860px); }
+#messages .message-text, .reading-preview { font-family:var(--reading-font,var(--font)); line-height:var(--leading,1.7); }
+#messages .bubble { margin-bottom:var(--bubble-gap,28px); }
+.align-left #messages .user { margin-left:0; margin-right:auto; }
+.message-code:not(.full-response), .md-codeblock .message-code:not(.full-response) {
+  font-size:var(--code-size,12.5px); tab-size:var(--code-tab,8);
 }
-.settings-footer .version { white-space: nowrap; }
+.wrap-code .message-code { white-space:pre-wrap; overflow-wrap:anywhere; }
+.plain-code .message-code [class^="tk-"] { color:inherit; font-style:normal; font-weight:normal; }
 .visual-setting {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -1562,10 +1573,6 @@ dialog.settings-dialog .dialog-heading {
 :root[data-mascot="off"] .milo-kitten-welcome,
 :root[data-mascot="off"] #kitten-companion { display: none; }
 @media (max-width: 680px) {
-  .settings-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  .settings-index { padding: 9px 12px; border-right: 0; border-bottom: 1px solid var(--line); }
-  #settingsNav { display: flex; overflow: auto; padding-bottom: 3px; }
-  #settingsNav button { flex-shrink: 0; }
   .visual-setting:has(#colorChoices) { grid-template-columns: minmax(0, 1fr); gap: 2px; }
 }
 
@@ -1629,3 +1636,5 @@ dialog.settings-dialog .dialog-heading {
   body > :not(#printDocument), dialog::backdrop { display: none !important; }
   #printDocument { display: block; font: 12pt/1.5 Arial; white-space: pre-wrap; overflow-wrap: anywhere; }
 }
+.code-sample { padding:16px; border-radius:12px; background:var(--code-bg); overflow:auto; font-size:var(--code-size); }
+.plain-code .code-sample span { color:inherit; font-weight:normal; }
