@@ -903,6 +903,19 @@ public class MainActivity extends Activity {
             });
         return;
       }
+      if (action.equals("shareText")) {
+        runOnUiThread(() -> {
+          try {
+            String text = new JSONObject(payload).getString("text");
+            Intent share = new Intent(Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(Intent.EXTRA_TEXT, text);
+            startActivity(Intent.createChooser(share, "Compartir respuesta"));
+          } catch (JSONException | RuntimeException error) {
+            event("notice", "No se pudo compartir la respuesta. Prueba a copiar el texto.");
+          }
+        });
+        return;
+      }
       if (action.equals("speakText")) {
         try {
           JSONObject args = new JSONObject(payload);

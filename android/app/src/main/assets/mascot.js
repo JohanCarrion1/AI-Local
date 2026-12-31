@@ -2,10 +2,7 @@
 (() => {
   "use strict";
 
-  const motion = matchMedia("(prefers-reduced-motion: reduce)");
   let motionEnabled = true;
-  const controllers = [];
-  const blocked = () => !motionEnabled || motion.matches;
   const actions = [
     { name: "walk", duration: 1760 },
     { name: "turn", duration: 1080 },
@@ -140,9 +137,7 @@
       ctx.clearRect(0, 0, width, height);
       block("rgba(35, 18, 12, .22)", 15, floor, 28, 2);
       if (action === "walk") {
-        const goingBack = progress >= .5;
-        const trip = goingBack ? (1 - progress) * 2 : progress * 2;
-        profile(time, { x: trip * 10 - 5, facing: goingBack ? -1 : 1, step: progress * Math.PI * 12 });
+        profile(time, { step: progress * Math.PI * 12 });
       } else if (action === "turn") {
         const quarter = Math.min(4, Math.floor(progress * 5));
         if (quarter === 1 || quarter === 3) profile(time, { facing: quarter === 1 ? 1 : -1 });
@@ -163,95 +158,101 @@
     };
   }
 
-  function create(placement) {
-    const kitten = document.createElement("button");
-    kitten.type = "button";
-    kitten.className = "milo-kitten milo-kitten-" + placement;
-    kitten.setAttribute("aria-label", "Jugar con Milo");
-    const drawing = document.createElement("canvas");
-    drawing.width = width;
-    drawing.height = height;
-    drawing.setAttribute("aria-hidden", "true");
-    kitten.append(drawing);
-
-    const draw = artist(drawing);
-    let nextAction = 0;
-    let action = null;
-    let started = 0;
-    let nextIdle = 0;
-    let frame = 0;
-    let lastPaint = 0;
-
-    function play(now) {
-      if (blocked() || document.hidden || action || !kitten.getClientRects().length) return;
-      action = actions[nextAction];
-      nextAction = (nextAction + 1) % actions.length;
-      started = now;
-      kitten.dataset.action = action.name;
+  // A single canvas moves independently of message scrolling and rerenders.
+  const stage = document.getElementById("kitten-companion");
+  const kitten = document.createElement("button");
+  kitten.type = "button";
+  kitten.setAttribute("aria-label", "Jugar con Milo");
+  kitten.title = "Toca para jugar o arrastra a Milo";
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  canvas.setAttribute("aria-hidden", "true");
+  kitten.append(canvas);
+  stage.append(kitten);
+  const draw = artist(canvas);
+  let x = .5, y = .28, maxX = 0, maxY = 0;
+  let action, index = 0, frame = 0, last = 0, drag;
+  const clamp = v => Math.max(0, Math.min(1, v));
+  function place() {
+    kitten.style.transform = "translate3d(" + round(x * maxX) + "px," + round(y * maxY) + "px,0)";
+  }
+  function resize() {
+    maxX = Math.max(0, stage.clientWidth - kitten.offsetWidth);
+    maxY = Math.max(0, stage.clientHeight - kitten.offsetHeight);
+    place();
+    sync();
+  }
+  function play(now, requested) {
+    if (!motionEnabled || drag) return;
+    const pose = requested || actions[index++ % actions.length];
+    let tx = x, ty = y;
+    if (pose.name === "walk") tx = x > .5 ? .03 : .97;
+    if (pose.name === "jump") {
+      ty = y > .55 ? .05 + Math.random() * .3 : .7 + Math.random() * .26;
+      tx = x > .5 ? .18 : .82;
     }
-
-    function tick(now) {
-      if (blocked() || document.hidden || !kitten.getClientRects().length) {
-        stop();
-        return;
-      }
-      if (now - lastPaint >= 62) {
-        lastPaint = now;
-        if (action && now - started >= action.duration) {
-          action = null;
-          delete kitten.dataset.action;
-          nextIdle = now + 9500;
-        }
-        if (!action && now >= nextIdle) play(now);
-        draw(now, action?.name, action ? (now - started) / action.duration : 0);
-      }
-      frame = requestAnimationFrame(tick);
-    }
-
-    function stop() {
+    action = {...pose, start:now, x, y, tx, ty};
+    kitten.dataset.action = pose.name;
+    canvas.style.transform = tx < x || (tx === x && x > .5) ? "scaleX(-1)" : "";
+  }
+  function tick(now) {
+    frame = requestAnimationFrame(tick);
+    if (drag || now - last < 33) return;
+    last = now;
+    if (!action || now >= action.start + action.duration) play(now);
+    const t = clamp((now - action.start) / action.duration);
+    const jump = action.name === "jump";
+    const u = jump ? clamp((t - .17) / .64) : t;
+    x = action.x + (action.tx - action.x) * u;
+    y = action.y + (action.ty - action.y) * u;
+    if (jump) y = clamp(y - Math.min(.24, action.y, action.ty) * 4 * u * (1-u));
+    place();
+    draw(now, action.name, t);
+  }
+  function sync() {
+    if (motionEnabled && !document.hidden && stage.clientHeight && stage.clientWidth) {
+      if (!frame) frame = requestAnimationFrame(tick);
+    } else {
       cancelAnimationFrame(frame);
       frame = 0;
-      action = null;
+      action = drag = null;
       delete kitten.dataset.action;
       draw(0, null, 0);
     }
-
-    function start() {
-      if (frame || blocked() || document.hidden || !kitten.getClientRects().length) return;
-      nextIdle = performance.now() + (placement === "welcome" ? 6000 : 10500);
-      frame = requestAnimationFrame(tick);
-    }
-
-    kitten.addEventListener("click", () => play(performance.now()));
-    const visibility = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) start();
-      else stop();
-    });
-    visibility.observe(kitten);
-    document.addEventListener("visibilitychange", () => document.hidden ? stop() : start());
-    motion.addEventListener("change", () => blocked() ? stop() : start());
-    controllers.push({ start, stop });
-    draw(0, null, 0);
-    return kitten;
   }
-
-  let welcome;
-  let companion;
-  function syncCompanion(isWelcome) {
-    const slot = document.getElementById("kitten-companion");
-    slot.hidden = isWelcome;
-    if (!isWelcome && !companion) {
-      companion = create("compact");
-      slot.append(companion);
-    }
-  }
-
+  kitten.onpointerdown = e => {
+    if (!e.isPrimary || e.button) return;
+    kitten.setPointerCapture(e.pointerId);
+    drag = {x, y, left:e.clientX, top:e.clientY, scale:stage.clientWidth/stage.getBoundingClientRect().width};
+  };
+  kitten.onpointermove = e => {
+    if (!drag || !e.isPrimary) return;
+    const dx = e.clientX - drag.left, dy = e.clientY - drag.top;
+    if (!drag.moved && Math.hypot(dx,dy) < 5) return;
+    drag.moved = true;
+    x = clamp(drag.x + dx * drag.scale / Math.max(1,maxX));
+    y = clamp(drag.y + dy * drag.scale / Math.max(1,maxY));
+    place();
+  };
+  kitten.onlostpointercapture = () => {
+    if (!drag) return;
+    const moved = drag.moved;
+    drag = action = null;
+    if (!moved) play(performance.now(), actions[3]);
+  };
+  kitten.onclick = e => { if (!e.detail) play(performance.now(), actions[3]); };
+  new ResizeObserver(resize).observe(stage);
+  document.addEventListener("visibilitychange", sync);
+  draw(0, null, 0);
   window.MiloCat = {
-    welcome: () => (welcome ??= create("welcome")),
-    syncCompanion,
+    syncCompanion(welcome) {
+      kitten.className = "milo-kitten milo-kitten-" + (welcome ? "welcome" : "compact");
+      resize();
+    },
     setMotionEnabled(enabled) {
       motionEnabled = enabled;
-      for (const controller of controllers) enabled ? controller.start() : controller.stop();
+      sync();
     },
   };
 })();

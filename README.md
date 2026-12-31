@@ -1,4 +1,4 @@
-# Milo 2.16.1 · Android y Windows
+# Milo 2.16.2 · Android y Windows
 
 Milo es el nuevo nombre de Nexo. La actualización para Android conserva el paquete `com.ailocal.app`, la firma de desarrollo, las preferencias, los modelos y las conversaciones. Cuatro piezas cerámicas iluminadas en ámbar identifican ambas ediciones.
 
@@ -213,7 +213,9 @@ Ajustes → **Creatividad** controla temperatura, top-k, top-p, min-p y penaliza
 
 ## Interfaz al estilo de llama.cpp (2.11)
 
-- **Editar** un mensaje tuyo y **Regenerar** cualquier respuesta. Nada se pierde: cada edición o regeneración crea una versión y puedes moverte entre ellas con `‹ 1 / 2 ›`.
+- Mantén pulsado tu mensaje o haz clic derecho para copiar, editar, seleccionar texto o borrar. Cada edición o regeneración crea una versión. Cambia entre ellas con `‹ 1 / 2 ›`.
+- Los iconos bajo la respuesta permiten copiar, escuchar, votar en el dispositivo, compartir, exportar y regenerar. Abre **Pensando…** para ver el razonamiento cuando el modelo lo proporciona.
+- Milo se mueve por el chat. Tócalo para jugar o arrástralo. En **Configuración → Mascota** puedes detener la animación u ocultarlo.
 - **Estadísticas por respuesta** (tokens/s, tokens generados, primer texto).
 - **Creatividad → Personalizada:** temperatura, top-k, top-p, min-p y penalización de repetición, igual que en llama.cpp.
 - **Exportar / importar chats** en JSON desde Ajustes (el archivo incluye todas las versiones).

@@ -189,9 +189,24 @@ sealed partial class Studio : Form {
             res.EnsureSuccessStatusCode();
             using var reader=new StreamReader(await res.Content.ReadAsStreamAsync(ct));
             var output=new StringBuilder();var timer=Stopwatch.StartNew();
+            bool thinking=false, answering=false;
+            void AppendDelta(JsonNode? delta) {
+                var thought=delta?["reasoning_content"] ?? delta?["reasoning"];
+                if(!answering && thought is JsonValue value && value.TryGetValue<string>(out var part) && !string.IsNullOrEmpty(part)) {
+                    if(!thinking) output.Append("<think>");
+                    thinking=true;
+                    output.Append(part);
+                }
+                var content=delta?["content"]?.ToString();
+                if(string.IsNullOrEmpty(content))return;
+                if(thinking)output.Append("</think>");
+                thinking=false;
+                answering=true;
+                output.Append(content);
+            }
             if(res.Content.Headers.ContentType?.MediaType=="application/json") {
                 var choice=JsonNode.Parse(await reader.ReadToEndAsync(ct))!["choices"]![0]!;
-                output.Append(choice["message"]?["content"]?.ToString());reason=choice["finish_reason"]?.ToString()??"stop";
+                AppendDelta(choice["message"]);reason=choice["finish_reason"]?.ToString()??"stop";
             } else {
                 while(await reader.ReadLineAsync(ct) is string line) {
                     if(!line.StartsWith("data:")) continue;
@@ -200,7 +215,7 @@ sealed partial class Studio : Form {
                     var choices=JsonNode.Parse(part)?["choices"]?.AsArray();
                     if(choices==null || choices.Count==0)continue;
                     var choice=choices[0]!;
-                    output.Append(choice["delta"]?["content"]?.ToString());
+                    AppendDelta(choice["delta"]);
                     if(timer.ElapsedMilliseconds>55){Send("answer",output.ToString());timer.Restart();}
                     if(choice["finish_reason"]!=null){reason=choice["finish_reason"]!.ToString();break;}
                 }
@@ -218,7 +233,7 @@ sealed partial class Studio : Form {
             throw new Exception("Ruta de GitHub no permitida.");
         using var req=new HttpRequestMessage(new HttpMethod(method),"https://api.github.com"+path);
         req.Headers.Authorization=new AuthenticationHeaderValue("Bearer",auth);
-        req.Headers.UserAgent.ParseAdd("Milo-Studio/2.16.1");
+        req.Headers.UserAgent.ParseAdd("Milo-Studio/2.16.2");
         if(body!=null)req.Content=new StringContent(body.ToJsonString(),Encoding.UTF8,"application/json");
         using var res=await http.SendAsync(req);
         if(res.StatusCode==HttpStatusCode.NotFound)throw new Exception("GitHub no encontró la ruta. Comprueba la rama y los permisos.");
@@ -263,6 +278,9 @@ sealed partial class Studio : Form {
                 if(u.Scheme=="https" || u.Scheme=="http")Process.Start(new ProcessStartInfo(u.AbsoluteUri){UseShellExecute=true});
                 break;
             }
+            case "draftEmail":
+                Process.Start(new ProcessStartInfo("mailto:?body="+Uri.EscapeDataString(Val(p,"text"))){UseShellExecute=true});
+                break;
             case "export": await SaveDocument(p); break;
             case "attachFile": {
                 using var pick=new OpenFileDialog{Multiselect=true};

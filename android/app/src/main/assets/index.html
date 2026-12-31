@@ -44,7 +44,10 @@
       </header>
       <main id="mainContent">
         <section id="chat" class="page chat-page" aria-label="Chat">
-          <div id="messages" class="empty-state" aria-live="polite"></div>
+          <div class="chat-stage">
+            <div id="messages" class="empty-state" aria-live="polite"></div>
+            <div id="kitten-companion"></div>
+          </div>
           <div class="composer-area">
             <div id="workspaceContext" class="workspace-context hidden">
               <button
@@ -71,7 +74,6 @@
               ><button id="removeImage" class="quiet">Quitar</button>
             </div>
             <div class="composer-row">
-              <div id="kitten-companion" hidden></div>
               <div class="composer">
                 <label for="prompt" class="sr">Mensaje</label>
                 <div class="composebar">
@@ -506,7 +508,7 @@
       <section class="settings-group" data-settings-panel="mascot" data-label="Mascota">
         <h3>Mascota</h3>
         <label class="switch-row"><span>Mostrar a Milo</span><input type="checkbox" id="showMascot" /></label>
-        <label class="switch-row"><span>Animar al gatito<small>Respeta el ajuste de movimiento reducido del dispositivo.</small></span><input type="checkbox" id="animateMascot" /></label>
+        <label class="switch-row"><span>Animar al gatito<small>Milo recorre el chat. Desactívalo para dejarlo quieto.</small></span><input type="checkbox" id="animateMascot" /></label>
       </section>
       <section class="settings-group" data-settings-panel="keyboard" data-label="Teclado">
         <h3>Teclado</h3>
@@ -746,7 +748,7 @@
       <footer class="settings-footer">
       <small id="settingsStatus" role="status"
         >Los ajustes se guardan en este dispositivo.</small
-      ><small class="version">Milo · 2.16.1</small>
+      ><small class="version">Milo · 2.16.2</small>
       </footer>
     </dialog>
     <dialog

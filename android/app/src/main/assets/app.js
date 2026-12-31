@@ -316,7 +316,7 @@ document.addEventListener("keydown", (event) => {
   }
 });
 window.handleBack = () => {
-  const viewer = document.querySelector(".file-viewer[open]");
+  const viewer = document.querySelector(".file-viewer[open], .message-dialog[open]");
   if (viewer) { viewer.close(); return true; }
   for (const id of ["confirm", "modelPicker", "settings"])
     if ($(id).open) {
@@ -685,6 +685,14 @@ function downloadFile(file) {
     CODE_MIME[ext] || "application/octet-stream");
 }
 const FILE_ICONS = {
+  edit: "M4 16 16 4l4 4L8 20H4z M13 7l4 4M12 20h8",
+  select: "M4 8V4h5m6 0h5v4M4 16v4h5m6 0h5v-4M9 8h6m-3 0v8m-3 0h6",
+  trash: "M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7",
+  speaker: "M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14",
+  like: "M3 10h4v11H3zM7 10l5-8q4 0 2 7h5q3 0 2 4l-2 7H7",
+  share: "M3 20Q3 8 14 8V3l8 9-8 8v-5Q7 14 3 20Z",
+  retry: "M4 4v6h6m10 10v-6h-6M4 10a8 8 0 0 1 15-2M20 14a8 8 0 0 1-15 2",
+  bulb: "M9 18h6c0-4 4-4 4-9a7 7 0 0 0-14 0c0 5 4 5 4 9zM10 21h4M12 18v-7l-2-2m2 2 2-2",
   copy: "M9 9h11v12H9z M5 16H3V3h12v2",
   expand: "M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6",
   download: "M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5",
@@ -696,14 +704,17 @@ function fileButton(icon, label, action) {
   btn.type = "button";
   btn.title = label;
   btn.setAttribute("aria-label", label);
+  btn.append(messageIcon(icon));
+  btn.onclick = action;
+  return btn;
+}
+function messageIcon(icon) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg","svg");
   svg.setAttribute("viewBox","0 0 24 24");
   const path = document.createElementNS(svg.namespaceURI,"path");
   path.setAttribute("d",FILE_ICONS[icon]);
   svg.append(path);
-  btn.append(svg);
-  btn.onclick = action;
-  return btn;
+  return svg;
 }
 function openFile(file, source) {
   const dialog = el("dialog", "file-viewer");
@@ -747,7 +758,7 @@ function fileToolbar(box, index) {
 // Reasoning models write their thoughts between <think> and </think>; keep them out of the answer.
 function splitThinking(text) {
   const close = text.indexOf("</think>");
-  if (close >= 0)
+  if (close >= 0 && (text.trimStart().startsWith("<think>") || !text.slice(0,close).includes("```")))
     return {
       thinking: text
         .slice(0, close)
@@ -758,20 +769,27 @@ function splitThinking(text) {
     };
   const head = text.trimStart();
   if (head.startsWith("<think>"))
-    return { thinking: head.slice(7).trim(), answer: "", open: true };
+    return { thinking: head.slice(7).replace(/<\/?(?:t(?:h(?:i(?:n(?:k)?)?)?)?)?$/, "").trim(), answer: "", open: true };
   if (head.length > 0 && head.length < 7 && "<think>".startsWith(head))
     return { thinking: "", answer: "", open: true };
   return { thinking: "", answer: text, open: false };
 }
-function streamText() {
-  const parts = splitThinking(answer);
-  if (parts.answer) return toolChips(parts.answer);
-  return parts.open || parts.thinking ? "Pensando…" : answer || progressText();
-}
-function thinkingBlock(text) {
+function thinkingBlock(text, active = false) {
   const box = el("details", "thinking");
-  box.append(el("summary", "", "Pensamiento"), el("div", "", text));
+  const summary = el("summary");
+  summary.append(messageIcon("bulb"), el("span"));
+  box.append(summary, el("div"));
+  updateThought(box, text, active);
   return box;
+}
+function updateThought(box, text, active) {
+  box.hidden = !active && !text;
+  const summary = box.firstChild;
+  const label = active ? "Pensando…" : "Pensamiento completado";
+  if (summary.lastChild.textContent !== label) summary.lastChild.textContent = label;
+  summary.onclick = text ? null : e => e.preventDefault();
+  summary.setAttribute("aria-disabled", String(!text));
+  if (box.lastChild.textContent !== text) box.lastChild.textContent = text;
 }
 function messageContent(text) {
   const root = Md.render(toolChips(text));
@@ -822,20 +840,14 @@ function mergeContinuation(prev, next) {
     return prev.slice(0, cut + 1) + partial.match(/^\s*/)[0] + add.trimStart();
   return prev + add;
 }
-function streamingView() {
-  const body = streamText();
-  const view = Md.render(body);
-  view.classList.add("streaming");
-  view.dataset.raw = body;
-  Md.wire(view, mdHandlers);
-  return view;
-}
 function renderChat(streamOnly = false) {
   const stream = $("messages").querySelector(".streaming");
   if (streamOnly && stream && running && operationKind === "chat") {
     const root = $("messages");
     const follow = prefs.autoFollow !== false && root.scrollHeight - root.scrollTop - root.clientHeight < 100;
-    const body = streamText();
+    const parts = splitThinking(answer);
+    updateThought(stream.previousElementSibling, parts.thinking, parts.open || !parts.answer.trim());
+    const body = toolChips(parts.answer);
     if (body !== stream.dataset.raw) {
       stream.dataset.raw = body;
       const view = Md.render(body);
@@ -856,7 +868,6 @@ function renderChat(streamOnly = false) {
   if (isWelcome) {
     const welcome = el("div", "welcome");
     welcome.append(
-      window.MiloCat.welcome(),
       el(
         "h1",
         "",
@@ -892,7 +903,7 @@ function renderChat(streamOnly = false) {
       }
       const b = el("div", "bubble " + m.role);
       b.messageRef = m;
-      b.append(el("small", "", m.role === "user" ? "Tú" : "Milo"));
+
       if (m.role === "assistant" && m.thinking)
         b.append(thinkingBlock(m.thinking));
       b.append(
@@ -923,8 +934,8 @@ function renderChat(streamOnly = false) {
       if (m.role === "assistant") {
         const actions = el("div", "message-actions");
         const title = m.content.split("\n",1)[0].replace(/[#*`]/g,"").trim().slice(0,60) || "Respuesta";
-        b.querySelector("small").append(fileButton("more","Opciones de respuesta",() =>
-          openFile({name:title,code:m.content,ext:({Word:"docx",Excel:"xlsx",PowerPoint:"pptx",Markdown:"md",HTML:"html",Texto:"txt"})[prefs.exportType] || "pdf"})));
+        b.moreButton = fileButton("more","Opciones de respuesta",() =>
+          openFile({name:title,code:m.content,ext:({Word:"docx",Excel:"xlsx",PowerPoint:"pptx",Markdown:"md",HTML:"html",Texto:"txt"})[prefs.exportType] || "pdf"}));
         if (
           m === messages.at(-1) &&
           ["length", "context"].includes(m.finishReason)
@@ -992,10 +1003,11 @@ function renderChat(streamOnly = false) {
     }
     if (operationKind === "chat") {
       const b = el("div", "bubble assistant");
-      b.append(
-        el("small", "", "Milo"),
-        streamingView(),
-      );
+      const parts = splitThinking(answer);
+      const view = messageContent(parts.answer);
+      view.classList.add("streaming");
+      view.dataset.raw = toolChips(parts.answer);
+      b.append(thinkingBlock(parts.thinking, parts.open || !parts.answer.trim()), view);
       root.append(b);
     }
   }
@@ -1860,10 +1872,12 @@ function applyInference(data) {
             renderChat();
           }
         } else {
-          if (job.answer?.trim())
+          const parts = splitThinking(job.answer || "");
+          if (parts.answer.trim())
             target.messages.push({
               role: "assistant",
-              content: Md.clean(job.answer),
+              content: Md.clean(parts.answer),
+              thinking: parts.thinking || undefined,
               finishReason: job.metrics?.finishReason,
               workspace: target.requestWorkspace,
               incomplete: job.status !== "success",
@@ -2077,6 +2091,7 @@ window.receive = (type, data) => {
           if (hidden && !hidden.tool && before?.role === "assistant") {
             messages.pop();
             before.content = mergeContinuation(before.content, parts.answer);
+            if (parts.thinking) before.thinking = [before.thinking, parts.thinking].filter(Boolean).join("\n");
             before.finishReason = finishReason;
           } else {
             const nm = {

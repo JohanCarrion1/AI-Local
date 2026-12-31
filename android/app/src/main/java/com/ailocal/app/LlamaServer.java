@@ -68,6 +68,26 @@ final class LlamaServer {
     if(c!=null) new Thread(c::disconnect,"llama-stop").start();
   }
 
+  // Keep the same framing as a local model, including across SSE chunks.
+  private static final class Reply {
+    boolean thinking, answering;
+    void append(JSONObject delta, Consumer<String> emit) throws JSONException {
+      if (delta == null) return;
+      String key = delta.isNull("reasoning_content") ? "reasoning" : "reasoning_content";
+      if (!answering && delta.opt(key) instanceof String && !delta.getString(key).isEmpty()) {
+        if (!thinking) emit.accept("<think>");
+        thinking = true;
+        emit.accept(delta.getString(key));
+      }
+      if (!delta.isNull("content") && !delta.getString("content").isEmpty()) {
+        if (thinking) emit.accept("</think>");
+        thinking = false;
+        answering = true;
+        emit.accept(delta.getString("content"));
+      }
+    }
+  }
+
   String chat(JSONObject request, BooleanSupplier stopped, Consumer<String> emit) throws Exception {
     JSONObject server=request.getJSONObject("server");
     HttpURLConnection c=open(server.getString("url"),"/chat/completions");
@@ -89,9 +109,10 @@ final class LlamaServer {
       try(BufferedReader reader=response(c)) {
         if(String.valueOf(c.getContentType()).contains("application/json")) {
           JSONObject choice=json(reader).getJSONArray("choices").getJSONObject(0);
-          emit.accept(choice.getJSONObject("message").getString("content"));
+          new Reply().append(choice.getJSONObject("message"), emit);
           return choice.optString("finish_reason","stop");
         }
+        Reply reply = new Reply();
         String line;
         while(!stopped.getAsBoolean() && (line=reader.readLine())!=null) {
           if(!line.startsWith("data:")) continue;
@@ -102,7 +123,7 @@ final class LlamaServer {
           JSONArray options=packet.optJSONArray("choices");
           if(options==null || options.length()==0) continue;
           JSONObject choice=options.getJSONObject(0), delta=choice.optJSONObject("delta");
-          if(delta!=null && !delta.isNull("content")) emit.accept(delta.getString("content"));
+          reply.append(delta, emit);
           if(!choice.isNull("finish_reason")) return choice.getString("finish_reason");
         }
         if(stopped.getAsBoolean()) return "cancelled";

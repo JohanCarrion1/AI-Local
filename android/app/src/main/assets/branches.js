@@ -3,7 +3,7 @@
 let lastStats = null;
 let carry = null;
 
-const VERSION_KEYS = ["content", "memory", "files", "image", "thinking", "stats", "finishReason", "workspace"];
+const VERSION_KEYS = ["content", "feedback", "memory", "files", "image", "thinking", "stats", "finishReason", "workspace"];
 function snap(m, i) {
   const s = { tail: messages.slice(i + 1) };
   for (const k of VERSION_KEYS) s[k] = m[k];
@@ -107,10 +107,143 @@ function statsLine(s) {
   if (s.promptTokens) parts.push("prompt " + s.promptTokens);
   return parts.join(" · ");
 }
+function messageDialog(label, type) {
+  const dialog = el("dialog", "message-dialog " + type);
+  dialog.setAttribute("aria-label", label);
+  dialog.onclose = () => dialog.remove();
+  dialog.onclick = event => {
+    if (event.target === dialog) {
+      const r = dialog.getBoundingClientRect();
+      if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) dialog.close();
+    }
+  };
+  document.body.append(dialog);
+  return dialog;
+}
+function selectMessage(text) {
+  const dialog = messageDialog("Seleccionar texto", "text-selection");
+  const area = el("textarea", "edit-box");
+  area.readOnly = true;
+  area.value = text;
+  area.setAttribute("aria-label", "Texto del mensaje");
+  area.rows = 9;
+  dialog.append(el("h3", "", "Seleccionar texto"), area,
+    fileButton("back", "Volver al chat", () => dialog.close()),
+    fileButton("copy", "Copiar selección", () => {
+      const selection = text.slice(area.selectionStart, area.selectionEnd);
+      if (selection) mdHandlers.copy(selection);
+      else toast("Selecciona el texto que quieras copiar.");
+    }));
+  dialog.showModal();
+  area.select();
+}
+function bindUserMenu(b, m, i) {
+  let timer;
+  const cancel = () => clearTimeout(timer);
+  const valid = () => messages[i] === m && b.isConnected && !b.querySelector("textarea");
+  function show() {
+    cancel();
+    if (!valid() || document.querySelector("dialog[open]")) return;
+    const menu = messageDialog("Opciones del mensaje", "user-menu");
+    function item(icon, label, run) {
+      const button = fileButton(icon, label, () => {
+        menu.close();
+        if (valid()) run();
+      });
+      button.append(label);
+      menu.append(button);
+    }
+    item("copy", "Copiar", () => mdHandlers.copy(m.content));
+    item("edit", "Editar", () => editMessage(m, i, b));
+    item("select", "Seleccionar texto", () => selectMessage(m.content));
+    item("trash", "Borrar", () => {
+      if (running) return toast("Espera a que termine la respuesta.");
+      confirmAction("Borrar mensaje", "Se borrará este mensaje con sus versiones. Se conservarán las respuestas.", () => {
+        if (running || messages[i] !== m) return;
+        messages.splice(i, 1);
+        messages.forEach((msg, index) => {
+          delete msg.memory;
+          if (index < i) saveLive(msg, index);
+        });
+        command("forgetChat", {sessionId: current.id});
+        current.failure = chatFailure = null;
+        persist();
+        renderChat();
+      }, "Borrar");
+    });
+    const r = b.getBoundingClientRect();
+    menu.showModal();
+    const {width, height} = menu.getBoundingClientRect();
+    menu.style.left = Math.max(8, Math.min(r.right-width, innerWidth-width-8)) + "px";
+    menu.style.top = Math.max(8, Math.min(r.bottom+4+height < innerHeight ? r.bottom+4 : r.top-height-4, innerHeight-height-8)) + "px";
+  }
+  b.tabIndex = 0;
+  b.setAttribute("aria-haspopup", "dialog");
+  b.oncontextmenu = e => {
+    if (e.target.closest("textarea,button")) return;
+    e.preventDefault();
+    show();
+  };
+  b.onkeydown = e => {
+    if (e.target === b && (["Enter"," ","ContextMenu"].includes(e.key) || (e.shiftKey && e.key === "F10"))) {
+      e.preventDefault();
+      show();
+    }
+  };
+  b.onpointerdown = e => {
+    cancel();
+    if (!e.isPrimary || e.button || e.target.closest("button,textarea")) return;
+    timer = setTimeout(show, 460);
+    b.onpointermove = move => {
+      if (Math.hypot(move.clientX-e.clientX, move.clientY-e.clientY) > 10) cancel();
+    };
+  };
+  b.onpointercancel = b.onpointerleave = b.onpointerup = cancel;
+}
+async function shareResponse(text) {
+  if (!window.MiloDesktop) return command("shareText", {text});
+  if (navigator.share) {
+    try { await navigator.share({text}); return; }
+    catch (error) { if (error.name === "AbortError") return; }
+  }
+  const dialog = messageDialog("Compartir respuesta", "share-text");
+  const email = el("button", "primary", "Crear correo");
+  email.onclick = () => { command("draftEmail", {text}); dialog.close(); };
+  dialog.append(el("h3", "", "Compartir respuesta"), email,
+    fileButton("copy", "Copiar", () => mdHandlers.copy(text)),
+    fileButton("back", "Volver al chat", () => dialog.close()));
+  dialog.showModal();
+}
+function responseTools(m, i, b) {
+  const row = el("div", "response-tools");
+  const up = fileButton("like", "Me gusta", () => vote(1));
+  const down = fileButton("like", "No me gusta", () => vote(-1));
+  down.classList.add("dislike");
+  function refresh() {
+    up.setAttribute("aria-pressed", String(m.feedback === 1));
+    down.setAttribute("aria-pressed", String(m.feedback === -1));
+  }
+  function vote(value) {
+    m.feedback = m.feedback === value ? 0 : value;
+    refresh();
+    saveLive(m, i);
+    saveConversations();
+  }
+  refresh();
+  const again = fileButton("retry", "Regenerar", () => regenerate(m, i));
+  again.disabled = running;
+  again.classList.add("regenerate");
+  row.append(fileButton("copy", "Copiar respuesta", () => mdHandlers.copy(m.content)),
+    fileButton("speaker", "Leer en voz alta", () => speakResponse(m)),
+    up, down, fileButton("share", "Compartir", () => shareResponse(m.content)),
+    b.moreButton, again);
+  return row;
+}
 function decorate() {
   document.querySelectorAll("#messages .bubble").forEach((b) => {
     const m = b.messageRef;
-    if (!m || b.querySelector(".msg-tools")) return;
+    if (!m || b.dataset.bound) return;
+    b.dataset.bound = "1";
     const i = messages.indexOf(m);
     if (i < 0) return;
     const tools = el("div", "msg-tools");
@@ -128,14 +261,10 @@ function decorate() {
       tools.append(nav);
     }
     if (m.role === "user") {
-      const edit = el("button", "quiet", "Editar");
-      edit.onclick = () => editMessage(m, i, b);
-      tools.append(edit);
+      bindUserMenu(b, m, i);
+      if (!tools.childElementCount) return;
     } else {
-      const again = el("button", "quiet regenerate", "Regenerar");
-      again.disabled = running;
-      again.onclick = () => regenerate(m, i);
-      tools.append(again);
+      tools.append(responseTools(m, i, b));
       const line = prefs.showStats && statsLine(m.stats);
       if (line) tools.append(el("small", "stats-line", line));
     }

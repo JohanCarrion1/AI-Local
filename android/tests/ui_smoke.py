@@ -63,7 +63,7 @@ with sync_playwright() as p:
     settings(page,'profile')
     page.locator('#displayName').fill('<img src=x onerror=alert(1)>')
     assert page.locator('#messages h1 img').count() == 0
-    assert page.locator('.welcome .milo-kitten canvas').count()==1
+    assert page.locator('.milo-kitten-welcome canvas').count()==1
     page.locator('#displayName').fill('Johan')
     page.locator('#settingsBack').click()
     page.locator('#settingsSearch').fill('acento')
@@ -142,7 +142,7 @@ with sync_playwright() as p:
     assert page.locator('.history-item').count()==1
     page.locator('.history-item').click()
     t118 = page.locator('.bubble.assistant').inner_text()
-    assert 'Primera respuesta guardada.' in t118 and 'Guardar como' not in t118 and 'Copiar' not in t118 and t118.rstrip().endswith('Regenerar'), t118
+    assert 'Primera respuesta guardada.' in t118 and 'Guardar como' not in t118 and 'Copiar' not in t118, t118
 
     assert page.evaluate('current.id')==first_id
     page.reload();page.evaluate('(s)=>receive("state",s)', state)
@@ -299,7 +299,7 @@ with sync_playwright() as p:
     recovery.evaluate('receive("idle",true)')
     assert recovery.locator('#stop').is_visible(), 'A stale idle event must not erase an active reply'
     recovery.evaluate('receive("progress",{action:"chat",phase:"prompt",current:128,total:230})')
-    assert recovery.locator('.streaming').inner_text().endswith('Procesando mensaje…')
+    assert recovery.locator('.thinking summary').last.inner_text()=='Pensando…'
     recovery.evaluate('receive("done",true)')
     assert recovery.locator('.operation-error').is_visible(), 'Empty inference cannot silently succeed'
     assert recovery.evaluate('messages.length')==1
@@ -427,13 +427,29 @@ with sync_playwright() as p:
     assert think.evaluate('getComputedStyle(document.getElementById("prompt")).boxShadow')=='none'
     think.locator('#prompt').fill('Hola');think.locator('#send').click()
     think.evaluate('receive("answer","<think>razonando en secreto")')
-    assert think.locator('.streaming').inner_text()=='Pensando…'
+    assert think.locator('.thinking summary').inner_text()=='Pensando…'
     think.evaluate('receive("metrics",{finishReason:"stop",context:2048,tps:1,stopped:false})')
     deliver(think, '<think>\nrazonando en secreto\n</think>\n\nRespuesta final.')
     assert think.locator('.bubble.assistant .message-text').inner_text()=='Respuesta final.'
     assert 'razonando' not in think.locator('.bubble.assistant').inner_text()
-    assert think.locator('.thinking summary').inner_text()=='Pensamiento'
+    assert think.locator('.thinking summary').inner_text()=='Pensamiento completado'
     assert think.evaluate('messages.at(-1).content')=='Respuesta final.'
+
+    assert think.locator('.response-tools button').count()==7
+    think.locator('.file-speaker').click()
+    assert think.evaluate('calls.filter(c=>c[0]==="speakText").at(-1)[1].text')=='Respuesta final.'
+    think.locator('.file-share').click()
+    assert think.evaluate('calls.filter(c=>c[0]==="shareText").at(-1)[1].text')=='Respuesta final.'
+    think.locator('.dislike').click()
+    assert think.evaluate('messages.at(-1).feedback')==-1
+    think.locator('.bubble.user').click(button="right")
+    think.locator('.file-select').click()
+    assert think.locator('.text-selection textarea').input_value()=='Hola'
+    think.keyboard.press('Escape')
+    think.locator('.bubble.user').press('Enter')
+    think.locator('.file-trash').click()
+    think.locator('#confirmYes').click()
+    assert think.locator('.bubble.user').count()==0 and think.locator('.response-tools').count()==1
 
     # The thinking switch is sent to the engine.
     sw=browser.new_page(viewport={'width':390,'height':844})
@@ -599,7 +615,10 @@ with sync_playwright() as p:
     assert '2 / 2' in br.locator('.version-nav').inner_text() and 'Respuesta B' in br.locator('.bubble.assistant').inner_text()
     br.get_by_role('button',name='Versión anterior').click()
     assert 'Respuesta A' in br.locator('.bubble.assistant').inner_text()
-    br.get_by_role('button',name='Editar').click()
+    assert br.locator('.bubble.user').inner_text() == 'Pregunta uno'
+    br.locator('.bubble.user').click(delay=560)
+    assert br.locator('.user-menu button').all_inner_texts()==['Copiar','Editar','Seleccionar texto','Borrar']
+    br.get_by_role('button',name='Editar',exact=True).click()
     br.locator('.edit-box').fill('Pregunta dos')
     br.get_by_role('button',name='Guardar y regenerar').click()
     assert br.evaluate('calls.filter(c=>c[0]==="chat").length')==3
@@ -900,7 +919,7 @@ with sync_playwright() as p:
     gh.evaluate('window.__n=document.querySelector("#messages .bubble.user")')
     for i in range(3): gh.evaluate('receive("progress",{action:"chat",phase:"prompt",current:%d,total:1640})'%(100*(i+1)))
     assert gh.evaluate('window.__n&&window.__n.isConnected'),'El chat no debe re-renderizarse con cada avance'
-    assert gh.locator('.streaming').inner_text().endswith('Procesando mensaje…')
+    assert gh.locator('.thinking summary').last.inner_text()=='Pensando…'
     deliver(gh,'Claro.\n```auren-gh-list johan/app src\n```')
     gh.wait_for_selector('.bubble.assistant em')
     assert 'GitHub' in gh.locator('.bubble.assistant em').first.inner_text() and not gh.locator('.bubble.assistant .md-tool').count()
@@ -922,18 +941,14 @@ with sync_playwright() as p:
            if request.resource_type=='image' else None)
     bot.add_init_script("if(!localStorage.getItem('auren.section'))localStorage.setItem('auren.section','code');window.Native={command:()=>{}};")
     bot.goto('http://127.0.0.1:8765')
-    welcome=bot.locator('.welcome .milo-kitten')
+    welcome=bot.locator('.milo-kitten-welcome')
     drawing=welcome.locator('canvas')
     drawing.wait_for()
-    assert not bot.locator('#kitten-companion').is_visible()
-    snapshot='(canvas)=>canvas.toDataURL()'
-    changed='initial=>document.querySelector(".welcome .milo-kitten canvas").toDataURL()!==initial'
-    bot.wait_for_function(changed,arg=drawing.evaluate(snapshot))
-    for action in ['walk','turn','jump','play']:
-        welcome.click()
-        bot.wait_for_function('name=>document.querySelector(".welcome .milo-kitten").dataset.action===name',arg=action)
-        bot.wait_for_function(changed,arg=drawing.evaluate(snapshot))
-        bot.wait_for_function('()=>!document.querySelector(".welcome .milo-kitten").dataset.action')
+    start=welcome.bounding_box()
+    bot.wait_for_function("x=>Math.abs(document.querySelector('.milo-kitten').getBoundingClientRect().x-x)>24",arg=start['x'])
+    for action in ['turn','jump','play']:
+        bot.wait_for_function('name=>document.querySelector(".milo-kitten").dataset.action===name',arg=action)
+    assert abs(start['y']-welcome.bounding_box()['y'])>45
     bot.evaluate('(s)=>receive("state",s)',state)
     bot.locator('#prompt').fill('Hola, Milo')
     bot.locator('#send').click()
@@ -941,13 +956,17 @@ with sync_playwright() as p:
     assert kitten.is_visible() and not welcome.count()
     deliver(bot,'Hola, aquí estoy.')
     assert kitten.is_visible()
-    assert kitten.bounding_box()['x'] >= bot.locator('.composer').bounding_box()['x'] + bot.locator('.composer').bounding_box()['width'] - 1
-    kitten.click()
-    bot.wait_for_function('()=>document.querySelector("#kitten-companion .milo-kitten").dataset.action==="walk"')
+    assert kitten.bounding_box()['y']+kitten.bounding_box()['height'] <= bot.locator('.composer').bounding_box()['y']
     bot.emulate_media(reduced_motion='reduce')
-    bot.wait_for_function('()=>!document.querySelector("#kitten-companion .milo-kitten").dataset.action')
-    kitten.click()
+    bot.wait_for_function('()=>document.querySelector(".milo-kitten").dataset.action==="walk"')
+    kitten.evaluate("k=>k.click()")
+    assert kitten.get_attribute('data-action')=='play'
+    settings(bot, 'mascot')
+    bot.locator('#animateMascot').uncheck()
     assert kitten.get_attribute('data-action') is None
+    bot.locator('#animateMascot').check()
+    bot.locator('#closeSettings').click()
+    bot.wait_for_function('()=>!!document.querySelector(".milo-kitten").dataset.action')
     bot.evaluate("setSection('chat')")
     assert welcome.is_visible()
     bot.evaluate('(s)=>receive("state",s)',{**state,'active':'smol'})

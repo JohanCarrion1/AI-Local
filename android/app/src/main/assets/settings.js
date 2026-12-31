@@ -190,6 +190,9 @@ bindPreference("speechRate", element => Number(element.value));
 $("speakLast").onclick = () => {
   const response = [...messages].reverse().find(message => message.role === "assistant" && !message.hidden);
   if (!response) return toast("Este chat todavía no tiene una respuesta para leer.");
+  speakResponse(response);
+};
+function speakResponse(response) {
   const rendered = Md.render(response.content);
   rendered.querySelectorAll(prefs.readCode ? ".md-codehead" : ".md-codeblock").forEach(n => n.remove());
   const text = rendered.textContent.trim();
