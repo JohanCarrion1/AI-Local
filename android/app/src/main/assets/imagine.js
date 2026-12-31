@@ -98,7 +98,7 @@ function renderImageModel() {
   $("imgDownload").classList.toggle("hidden", downloads.has(m.id));
   const box = $("imgProgress"),
     inner = el("div");
-  inner.id = "progress-" + m.id;
+
   box.replaceChildren(inner);
   const d = downloads.get(m.id);
   if (d) drawDownload(d);

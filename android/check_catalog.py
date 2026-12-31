@@ -19,7 +19,8 @@ for model in models:
     assert model['architectureSource']
     assert model['parameters'] > 0
     assert model['kind'] in {'chat', 'code', 'reasoning', 'vision'}
-    assert model['vision'] == (model['kind'] == 'vision')
+    assert model['vision'] == ('vision' in model['skills'])
+    if model['vision']: assert model['kind'] in {'vision', 'code'}
     assert model['description'] and model['quant']
     assert len(model['files']) == (2 if model['vision'] else 1)
     for asset in model['files']:

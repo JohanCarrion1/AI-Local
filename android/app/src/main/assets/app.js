@@ -131,7 +131,7 @@ store.currentId = current.id;
 let messages = current.messages,
   conversationModel = current.modelId || "";
 let state = { models: [], installed: [], ram: 0, available: 0 },
-  filter = "mobile",
+  filter = "all",
   imagePreparing = false,
   imageFailed = false,
   running = false,
@@ -211,6 +211,11 @@ function page(id) {
       localStorage.setItem("auren.chatSection", lastChatSection);
     } catch (_) {}
   }
+  if (id === "library") {
+    filter = "all";
+    $("modelSearch").value = "";
+    renderModels();
+  }
   currentPage = id;
   closeDrawer();
   if ($("settings").open) $("settings").close();
@@ -229,6 +234,7 @@ function page(id) {
         id !== "library" && b.dataset.section === section,
       ),
     );
+  if (id === "library") $("library").scrollTop = 0;
   $("app").dataset.page = id;
   updateHeader();
   if (id === "chat") renderChat();
@@ -397,6 +403,11 @@ function newConversation() {
 $("newChat").onclick = newConversation;
 $("drawerNewChat").onclick = newConversation;
 function updateHeader() {
+  if (currentPage === "library" || section === "imagine") {
+    $("activeModel").textContent = sectionName();
+    $("modelState").textContent = currentPage === "library" ? "Volver ‹" : "Modelos de imágenes ⌄";
+    return;
+  }
   const m = state.models.find((m) => m.id === (loadingModelId || state.active));
   const usable = modelAllowed(m) ? m : null;
   $("activeModel").textContent =
@@ -450,6 +461,8 @@ function openPicker() {
   $("modelPicker").showModal();
 }
 $("modelSwitch").onclick = () => {
+  if (currentPage === "library") return page(section === "imagine" ? "imagine" : "chat");
+  if (section === "imagine") return page("library");
   if (!remoteModel()) return openPicker();
   openSettings("server");
 };
@@ -1395,7 +1408,7 @@ function assessModel(model, device = state) {
 function recommendedModelId() {
   if (!Number.isFinite(state.ram)) return null;
   let best = null;
-  for (const m of state.models || []) {
+  for (const m of modelsForSection()) {
     if (m.kind === "reasoning") continue;
     const a = assessModel(m);
     if (a.level !== "fit" || a.estimate.upper > state.ram * 0.45) continue;
@@ -1409,18 +1422,24 @@ $("contextTokens").onchange = () => {
   renderModels();
   renderPicker();
 };
+function sectionName() {
+  return {chat:"Chat", code:"Code", imagine:"Imágenes"}[section];
+}
+function catalogModels() {
+  return section === "imagine" ? state.imageModels || [] : modelsForSection(section);
+}
 function visibleModels() {
   const query = $("modelSearch").value.trim().toLocaleLowerCase("es");
-  return state.models.filter(
+  return catalogModels().filter(
     (m) =>
       (filter === "all" ||
         (filter === "mobile" && m.parameters >= 2 && m.parameters <= 6) ||
         (filter === "powerful" && m.parameters >= 7) ||
-        (filter === "code" && m.skills?.includes("code")) ||
+        (filter === "vision" && m.vision) ||
         filter === m.kind ||
         (filter === "installed" && state.installed.includes(m.id))) &&
       (!query ||
-        (m.name + " " + m.repo + " " + m.description)
+        [m.name, m.repo, m.quant, m.description].join(" ")
           .toLocaleLowerCase("es")
           .includes(query)),
   );
@@ -1458,18 +1477,35 @@ $("confirmYes").onclick = () => {
 function renderModels() {
   const root = $("models");
   root.replaceChildren();
-  const recommendedId = recommendedModelId();
+  const images = section === "imagine";
+  const recommendedId = images ? null : recommendedModelId();
+  $("catalogTitle").textContent = "Modelos de " + sectionName();
+  $("catalogHint").textContent = {
+    code: "Programa, revisa proyectos o analiza capturas con Código + fotos.",
+    chat: "Conversa, razona y analiza imágenes con los modelos de visión.",
+    imagine: "Genera imágenes en tu dispositivo a partir de una descripción.",
+  }[section];
+  $("modelSearch").placeholder = "Buscar en " + sectionName() + "…";
+  $("library").querySelector(".footnote").classList.toggle("hidden",images);
+  for (const button of document.querySelectorAll("[data-filter]")) {
+    const key = button.dataset.filter;
+    const show = ["all","installed"].includes(key) || (!images &&
+      (section === "chat" || !["chat","reasoning"].includes(key)));
+    button.classList.toggle("hidden", !show);
+    button.classList.toggle("selected", key === filter);
+    button.setAttribute("aria-pressed",String(key === filter));
+    if (key === "vision") button.textContent = section === "code" ? "Código + fotos" : "Visión";
+  }
   const visible = visibleModels().sort(
     (x, y) => (y.id === recommendedId) - (x.id === recommendedId),
   );
-  $("catalogCount").textContent =
-    state.models.length +
-    " modelos · " +
-    state.models.filter((m) => m.parameters >= 2 && m.parameters <= 6).length +
-    " de 2–6B";
+  $("catalogCount").textContent = catalogModels().length + " modelos";
   $("resultCount").textContent = visible.length + " modelos en esta vista";
   visible.forEach((m) => {
-    const assessment = assessModel(m),
+    const assessment = images ? {
+      bytes: imgBytes(m), recommended: imgFits(m), label: "Requiere más RAM",
+      reasons: ["Se estiman " + m.ramGb + " GiB libres para generar imágenes."],
+    } : assessModel(m),
       available = state.installed.includes(m.id);
     const card = el("article", "card" + (m.vision ? " visual" : ""));
     card.dataset.model = m.id;
@@ -1481,14 +1517,15 @@ function renderModels() {
       ),
       title = el("div");
     const category = {
+      image: "GENERACIÓN DE IMÁGENES",
       vision: "IMAGEN + TEXTO",
-      code: "CÓDIGO",
+      code: m.vision ? "CÓDIGO + FOTOS" : "CÓDIGO",
       reasoning: "RAZONAMIENTO",
       chat: "CONVERSACIÓN",
     }[m.kind];
     title.append(
       el("h3", "", m.name),
-      el("small", "", category + " · " + m.parameters + "B · " + m.quant),
+      el("small", "", images ? category : category + " · " + m.parameters + "B · " + m.quant),
     );
     top.append(icon, title);
     card.append(top);
@@ -1497,51 +1534,63 @@ function renderModels() {
         el("p", "recommended-badge", "★ Recomendado para tu teléfono"),
       );
     card.append(el("p", "", m.description));
-    const info = el("details", "model-details");
-    info.append(el("summary", "", "Memoria y compatibilidad"));
-    const stats = el("div", "stats");
-    stats.append(
-      el("span", "", (assessment.bytes / 1e9).toFixed(2) + " GB de descarga"),
-      el("span", "", assessment.estimate.context + " tokens de contexto"),
-      el(
-        "span",
-        "",
-        assessment.estimate.lower.toFixed(2) +
-          "–" +
-          assessment.estimate.upper.toFixed(2) +
-          " GiB estimados",
-      ),
-    );
-    info.append(stats);
-    const status = el(
-      "div",
-      "recommendation" + (!assessment.recommended ? " not-recommended" : ""),
-    );
-    status.append(el("strong", "", assessment.label));
-    if (!assessment.recommended)
-      status.append(el("small", "", assessment.reasons.join(" ")));
-    else
-      status.append(
+    if (images) {
+      card.append(el("p",assessment.recommended ? "muted" : "not-recommended",
+        (assessment.bytes / 1e9).toFixed(2) + " GB · " + m.ramGb + " GiB de RAM libre · " +
+        m.sizes.join(" / ") + " px" + (assessment.recommended ? "" : " · Requiere más RAM")));
+    } else {
+      const info = el("details", "model-details");
+      info.append(el("summary", "", "Memoria y compatibilidad"));
+      const stats = el("div", "stats");
+      stats.append(
+        el("span", "", (assessment.bytes / 1e9).toFixed(2) + " GB de descarga"),
+        el("span", "", assessment.estimate.context + " tokens de contexto"),
         el(
-          "small",
+          "span",
           "",
-          "Estimación de pesos + caché KV + búferes. mmap y la memoria recuperable pueden cambiar el consumo real.",
+          assessment.estimate.lower.toFixed(2) +
+            "–" +
+            assessment.estimate.upper.toFixed(2) +
+            " GiB estimados",
         ),
       );
-    info.append(status);
-    card.append(info);
+      info.append(stats);
+      const status = el(
+        "div",
+        "recommendation" + (!assessment.recommended ? " not-recommended" : ""),
+      );
+      status.append(el("strong", "", assessment.label));
+      if (!assessment.recommended)
+        status.append(el("small", "", assessment.reasons.join(" ")));
+      else
+        status.append(
+          el(
+            "small",
+            "",
+            "Estimación de pesos + caché KV + búferes. mmap y la memoria recuperable pueden cambiar el consumo real.",
+          ),
+        );
+      info.append(status);
+      card.append(info);
+    }
     const actions = el("div", "actions"),
       btn = el(
         "button",
         available ? "secondary" : "primary",
         available
-          ? configurationMatches(m)
+          ? images ? "Usar en Imágenes" : configurationMatches(m)
             ? "En uso ✓"
             : "Cargar modelo"
           : "Descargar ↓",
       );
     btn.onclick = () => {
       if (available) {
+        if (images) {
+          page("imagine");
+          $("imgModel").value = m.id;
+          renderImageModel();
+          return;
+        }
         if (configurationMatches(m)) {
           page("chat");
           return;
@@ -1573,7 +1622,7 @@ function renderModels() {
     };
     actions.append(btn);
     card.append(actions);
-    const used = (state.usage || []).find(
+    const used = !images && (state.usage || []).find(
       (u) => u.id === m.id && u.context === contextFor(m),
     );
     if (used) {
@@ -2175,8 +2224,16 @@ window.receive = (type, data) => {
   }
 };
 function drawDownload(data) {
-  const p = $("progress-" + data.id);
+  if (data.id === $("imgModel").value) {
+    drawProgress($("imgProgress").firstElementChild, data);
+    $("imgDownload").classList.toggle("hidden",data.status !== 16);
+  }
+  drawProgress($("progress-" + data.id),data);
+}
+function drawProgress(p,data) {
   if (!p) return;
+  const button = p.closest("article")?.querySelector(".actions button");
+  if (button) button.disabled = data.status !== 16;
   p.className = data.status === 16 ? "hidden" : "";
   p.replaceChildren();
   if (data.status === 16) return;
@@ -2199,6 +2256,7 @@ function drawDownload(data) {
   cancel.onclick = () => {
     downloads.delete(data.id);
     command("cancel", { id: data.id });
+    drawDownload({...data,status:16});
     renderModels();
   };
   p.append(cancel);
@@ -2521,9 +2579,7 @@ document.querySelectorAll("[data-filter]").forEach(
   (b) =>
     (b.onclick = () => {
       filter = b.dataset.filter;
-      document
-        .querySelectorAll("[data-filter]")
-        .forEach((x) => x.classList.toggle("selected", x === b));
+
       renderModels();
     }),
 );

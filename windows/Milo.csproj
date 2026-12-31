@@ -10,11 +10,12 @@
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
-    <Version>2.15.8</Version>
+    <Version>2.16.0</Version>
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="bundle.zip" LogicalName="bundle.zip"/>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40"/>
+    <PackageReference Include="PdfPig" Version="0.1.12"/>
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0"/>
   </ItemGroup>
 </Project>

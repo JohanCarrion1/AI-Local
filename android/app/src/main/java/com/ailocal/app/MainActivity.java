@@ -1403,6 +1403,31 @@ public class MainActivity extends Activity {
     event("folder", o);
   }
 
+  private JSONObject officeParts(InputStream input) throws Exception {
+    JSONObject parts = new JSONObject();
+    int remaining = 4 * 1024 * 1024, count = 0, budget = 32 * 1024 * 1024;
+    try (java.util.zip.ZipInputStream zip = new java.util.zip.ZipInputStream(input)) {
+      java.util.zip.ZipEntry entry;
+      byte[] buf = new byte[8192];
+      while ((entry = zip.getNextEntry()) != null) {
+        if (++count > 2048) throw new IOException("Demasiadas partes en el documento.");
+        String key = entry.getName();
+        if (key.matches("(word/document|xl/sharedStrings|xl/worksheets/sheet[0-9]+|ppt/slides/slide[0-9]+)\\.xml")) {
+          SafeText.Chunk xml = SafeText.readLimited(zip, remaining);
+          if (xml.truncated) throw new IOException("El contenido XML supera 4 MiB.");
+          remaining -= xml.data.length;
+          parts.put(key, new String(xml.data, StandardCharsets.UTF_8));
+        } else {
+          int n;
+          while ((n = zip.read(buf)) > 0)
+            if ((budget -= n) < 0) throw new IOException("El documento contiene demasiados datos.");
+        }
+      }
+    }
+    if (parts.length() == 0) throw new IOException("Archivo de Office no reconocido.");
+    return parts;
+  }
+
   private JSONObject readAttachment(Uri uri, String session, String purpose, int limit) {
     JSONObject o = new JSONObject();
     try {
@@ -1412,13 +1437,37 @@ public class MainActivity extends Activity {
         if (c != null && c.moveToFirst() && c.getString(0) != null) name = c.getString(0);
       }
       o.put("name", name).put("sessionId", session).put("purpose", purpose);
-      String lower = name.toLowerCase();
-      if (lower.endsWith(".pdf") || lower.endsWith(".doc") || lower.endsWith(".xlsx") || lower.endsWith(".pptx"))
-        return o.put("status", "error").put("error", name + ": formato no soportado aún (usa texto, código o .docx).");
-      try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
+      String lower = name.toLowerCase(Locale.ROOT);
+      boolean office = lower.matches(".*\\.(docx|xlsx|pptx)");
+      boolean pdf = lower.endsWith(".pdf");
+      if ((office || pdf) && !purpose.isEmpty())
+        throw new IOException("Selecciona un archivo de texto para esta operación.");
+      if (lower.matches(".*\\.(doc|xls|ppt)"))
+        throw new IOException("Usa el formato moderno .docx, .xlsx o .pptx.");
+      try (InputStream in = getContentResolver().openInputStream(uri)) {
         if (in == null) throw new IOException("No se pudo abrir el archivo.");
-        SafeText.Chunk chunk = SafeText.readLimited(in, purpose.equals("import") ? 8 * 1024 * 1024 : SafeText.MAX_READ_BYTES);
-        String text = lower.endsWith(".docx") ? SafeText.docxText(chunk.data) : SafeText.decode(chunk.data);
+        if (office) return o.put("parts", officeParts(in)).put("status", "ok");
+        int max = pdf || purpose.equals("import") ? 8 * 1024 * 1024 : SafeText.MAX_READ_BYTES;
+        SafeText.Chunk chunk = SafeText.readLimited(in, max);
+        String text;
+        if (pdf) {
+          if (chunk.truncated) throw new IOException("El PDF supera los 8 MiB.");
+          com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(getApplicationContext());
+          try (com.tom_roush.pdfbox.pdmodel.PDDocument doc =
+              com.tom_roush.pdfbox.pdmodel.PDDocument.load(chunk.data)) {
+            if (!doc.getCurrentAccessPermission().canExtractContent())
+              throw new IOException("El documento no permite extraer texto.");
+            com.tom_roush.pdfbox.text.PDFTextStripper reader = new com.tom_roush.pdfbox.text.PDFTextStripper();
+            StringBuilder out = new StringBuilder();
+            for (int page = 1; page <= doc.getNumberOfPages() && out.length() <= limit; page++) {
+              reader.setStartPage(page);
+              reader.setEndPage(page);
+              out.append(reader.getText(doc));
+            }
+            text = out.toString();
+            if (text.trim().isEmpty()) throw new IOException("PDF sin texto. Adjunta una captura con un modelo de visión.");
+          }
+        } else text = SafeText.decode(chunk.data);
         if (text == null)
           return o.put("status", "error").put("error", name + ": no es un archivo de texto.");
         boolean cut = chunk.truncated;

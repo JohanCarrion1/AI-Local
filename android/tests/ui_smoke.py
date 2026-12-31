@@ -148,22 +148,16 @@ with sync_playwright() as p:
 
     # Existing model catalog and realistic resource estimates remain functional.
     navigate(page,'library')
-    assert page.locator('#models article').count()==sum(2<=m['parameters']<=6 for m in models)>=10
-    assert page.locator('[data-model="qwen3"]').is_visible(), 'The existing Coder 3B must no longer be hidden'
-    assert page.locator('[data-model="qwenvl3"]').is_visible()
-    assert page.locator('[data-model="qwen3vl2"]').is_visible(), 'The newly integrated 2B vision model is visible by default'
-    assert page.locator('[data-model="qwen3vl4"]').is_visible()
-    assert not page.locator('[data-model="qwen7"]').count()
-    page.locator('[data-filter="code"]').click()
-    assert page.locator('[data-model="qwen3-instruct4"]').is_visible()
-    assert page.locator('[data-model="qwen3-4"]').is_visible(), 'Code-capable reasoning models are included'
-    page.locator('[data-filter="all"]').click()
-    page.locator('#modelSearch').fill('Llama')
-    assert page.locator('#models article').count()>=2
-    page.locator('#modelSearch').fill('')
+    def catalog_ids(p):
+        return set(p.locator('#models article').evaluate_all('(els)=>els.map(el=>el.dataset.model)'))
+    assert catalog_ids(page)=={m['id'] for m in models if m['kind']=='code'}
     page.locator('[data-filter="vision"]').click()
-    assert page.locator('#models article').count()==sum(m['vision'] for m in models)
+    assert catalog_ids(page)=={m['id'] for m in models if m['vision'] and m['kind']=='code'}
+    page.locator('#modelSearch').fill('Llama')
+    assert not catalog_ids(page)
+    navigate(page,'library')
     page.locator('[data-filter="powerful"]').click()
+    assert catalog_ids(page)=={m['id'] for m in models if m['kind']=='code' and m['parameters']>=7}
     # Changing context causes a real reload; an estimate never adds a benchmark gate.
     page.locator('[data-model="qwen7"] .actions button').click()
     call=page.evaluate('calls.at(-1)')
@@ -428,6 +422,10 @@ with sync_playwright() as p:
         data=base64.b64decode(files.evaluate('calls.at(-1)[1].content'))
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             assert archive.testzip() is None and value in archive.read(part)
+            parts={k:archive.read(k).decode() for k in archive.namelist() if k.startswith(('xl/worksheets/sheet','ppt/slides/slide'))}
+            assert value.decode() in files.evaluate('(parts)=>officeText(parts)',parts)
+    assert files.evaluate('(parts)=>officeText(parts)',{'word/document.xml':'<w:document xmlns:w="urn:word"><w:p><w:r><w:t>Milo</w:t></w:r></w:p></w:document>'})=='Milo'
+    assert files.evaluate('(parts)=>officeText(parts)',{'xl/sharedStrings.xml':'<sst><si><t>Total</t></si></sst>','xl/worksheets/sheet1.xml':'<sheet><row><c r="B1" t="s"><v>0</v></c></row></sheet>'}).endswith('B1=Total')
 
     # Rich Markdown: no raw symbols, coloured code, tables, special tokens removed, never HTML injection.
     md=browser.new_page(viewport={'width':390,'height':844})
@@ -567,6 +565,12 @@ with sync_playwright() as p:
     assert im.evaluate('state.models.every(m=>m.kind!=="image")') and im.evaluate('state.imageModels.length')==2
     navigate(im,'imagine')
     assert im.locator('#imagine').is_visible()
+    navigate(im,'library')
+    assert catalog_ids(im)=={'small','huge'}
+    im.locator('[data-filter="installed"]').click()
+    assert catalog_ids(im)=={'small'}
+    im.locator('#models .actions button').click()
+    assert im.locator('#imagine').is_visible()
     assert im.locator('#imgDownloadBox').is_hidden()
     assert im.locator('#imgModel').input_value()=='small' and not im.locator('#imgGo').is_disabled()
     assert 'requiere más RAM' in im.locator('#imgModel option[value=huge]').inner_text()
@@ -623,6 +627,11 @@ with sync_playwright() as p:
     chat_names=sx.locator('#installedModels .installed-model strong').all_inner_texts()
     assert chat_names and not any('Coder' in n for n in chat_names),chat_names
     sx.locator('#closePicker').click()
+    navigate(sx,'chat',literal=True)
+    navigate(sx,'library')
+    assert catalog_ids(sx)=={m['id'] for m in models if m['kind']!='code'}
+    sx.locator('[data-filter="vision"]').click()
+    assert catalog_ids(sx)=={m['id'] for m in models if m['kind']=='vision'}
     navigate(sx,'code')
     assert sx.evaluate('section')=='code' and sx.evaluate('current.section')=='code' and sx.evaluate('messages.length')==0
     assert sx.locator('#activeModel').inner_text()=='Milo Code'
@@ -680,6 +689,22 @@ with sync_playwright() as p:
     git.evaluate('receive("file",{repo:"owner/repo",branch:"dev",path:"main.js",result:{sha:"v2",text:"new revision"}})')
     navigate(git,'chat');git.locator('.to-github').last.click()
     assert not git.locator('#confirm').is_visible() and git.locator('#editor').input_value()=='new revision'
+
+    cv=browser.new_page(viewport={'width':390,'height':844})
+    cv.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};localStorage.setItem("auren.section","code");')
+    cv.goto('http://127.0.0.1:8765')
+    cv.evaluate('(s)=>receive("state",s)',{**state,'active':'code-vl4','installed':['code-vl4'],'activeContext':2048})
+    cv.locator('#menuToggle').click()
+    assert cv.locator('.drawer-footer #drawerNewChat').is_visible() and not cv.locator('.history-heading button').count()
+    cv.locator('#drawerNewChat').click()
+    cv.locator('#attach').click()
+    cv.locator('.attach-item').first.click()
+    assert cv.evaluate('calls.at(-1)[0]')=='image'
+    cv.evaluate('receive("image",{sessionId:current.id,status:"ready",id:"foto-code",width:200,height:200,name:"prueba.jpg"})')
+    cv.locator('#prompt').fill('Programa esta interfaz')
+    cv.locator('#send').click()
+    assert cv.evaluate('calls.at(-1)[1].imageId')=='foto-code'
+    cv.close()
 
     # Photos are prepared before sending, previewed, session-owned and identified at JNI boundary.
     vision=browser.new_page(viewport={'width':390,'height':844})

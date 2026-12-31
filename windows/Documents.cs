@@ -80,4 +80,35 @@ sealed partial class Studio {
         }
         return output.ToArray();
     }
+    void AttachDocument(string path, JsonObject request) {
+        string purpose = Val(request,"purpose"), sessionId = Val(request,"sessionId");
+        string name = Path.GetFileName(path), ext = Path.GetExtension(path).ToLowerInvariant();
+        if (purpose.Length != 0 || ext is not (".xlsx" or ".pptx" or ".docx" or ".pdf")) {
+            Send("attachment",new{name,text=ReadText(path),status="ok",purpose,sessionId});
+            return;
+        }
+        if (ext == ".pdf") {
+            if (new FileInfo(path).Length > 8*1024*1024) throw new IOException("El PDF supera los 8 MiB.");
+            using var pdf = UglyToad.PdfPig.PdfDocument.Open(path);
+            var text = new StringBuilder();
+            foreach (var page in pdf.GetPages()) {
+                text.AppendLine(UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor.ContentOrderTextExtractor.GetText(page));
+                if (text.Length > 24000) break;
+            }
+            if (string.IsNullOrWhiteSpace(text.ToString())) throw new IOException("PDF sin texto. Adjunta una captura con un modelo de visión.");
+            Send("attachment",new{name,text=text.ToString(),status="ok",purpose,sessionId});
+            return;
+        }
+        using var zip = ZipFile.OpenRead(path);
+        var parts = new Dictionary<string,string>();
+        long budget = 4*1024*1024;
+        foreach (var entry in zip.Entries) {
+            if (!System.Text.RegularExpressions.Regex.IsMatch(entry.FullName,@"^(word/document|xl/sharedStrings|xl/worksheets/sheet[0-9]+|ppt/slides/slide[0-9]+)\.xml$")) continue;
+            budget -= entry.Length;
+            if (budget<0) throw new IOException("El contenido XML supera 4 MiB.");
+            using var reader = new StreamReader(entry.Open());
+            parts[entry.FullName] = reader.ReadToEnd();
+        }
+        Send("attachment",new{name,parts,status="ok",purpose,sessionId});
+    }
 }

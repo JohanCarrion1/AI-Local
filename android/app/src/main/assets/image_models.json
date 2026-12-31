@@ -99,5 +99,31 @@
         "url": "https://huggingface.co/off-grid-ai/juggernaut-xl-v9-GGUF/resolve/3b5928611268c2361e0b53cf27590173ec99654c/juggernaut-xl-v9-Q4_K.gguf"
       }
     ]
+  },
+  {
+    "id": "juggernautxl-q8",
+    "name": "Juggernaut XL v9 · Q8",
+    "kind": "image",
+    "revision": "3b5928611268c2361e0b53cf27590173ec99654c",
+    "description": "Variante Q8 para crear imágenes fotorrealistas con SDXL. Requiere mucha memoria.",
+    "ramGb": 10,
+    "steps": 25,
+    "cfg": 5.0,
+    "sizes": [
+      768,
+      1024
+    ],
+    "defaultSize": 768,
+    "license": "creativeml-openrail-m",
+    "negative": "low quality, blurry, deformed, extra fingers, watermark, text",
+    "files": [
+      {
+        "file": "juggernaut-xl-v9-Q8_0.gguf",
+        "size": 4347454816,
+        "sha256": "2203d1673204685a649eb9b64f1e91a9fc4ba2f17adb6d30ad5abc7351a9d411",
+        "url": "https://huggingface.co/off-grid-ai/juggernaut-xl-v9-GGUF/resolve/3b5928611268c2361e0b53cf27590173ec99654c/juggernaut-xl-v9-Q8_0.gguf",
+        "role": "model"
+      }
+    ]
   }
 ]

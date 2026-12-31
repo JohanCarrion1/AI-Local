@@ -51,11 +51,14 @@ function openMenu() {
   };
   add("Imagen", "Pregúntale sobre una foto", () => {
     const m = state.models.find((m) => m.id === state.active);
-    if (!m?.vision)
-      return toast("Carga un modelo de visión para adjuntar imágenes.", true);
+    if (!modelAllowed(m) || !m.vision || remoteModel()) {
+      page("library");
+      document.querySelector('[data-filter="vision"]').click();
+      return toast("Elige un modelo con visión para adjuntar fotos.");
+    }
     command("image", { sessionId: current.id });
   });
-  add("Archivo", "Código, texto, CSV, JSON, .docx…", () =>
+  add("Archivo", "Código, PDF, Word, Excel, PowerPoint…", () =>
     command("attachFile", { sessionId: current.id }),
   );
   add(
@@ -246,6 +249,11 @@ function agentEvent(type, data) {
     }
     if (data.sessionId && data.sessionId !== current.id) return;
     if (data.status !== "ok") return toast(data.error || "No se pudo leer el archivo.", true);
+    if (data.parts) {
+      try { data.text = officeText(data.parts); }
+      catch (error) { return toast(error.message,true); }
+      if (!data.text) return toast("No se encontró texto en este documento.",true);
+    }
     let used = attachedFiles.reduce((n, f) => n + f.text.length, 0);
     let text = data.text, truncated = !!data.truncated;
     if (used + text.length > FILES_TOTAL_CHARS) {

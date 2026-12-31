@@ -90,3 +90,39 @@ const Office = (() => {
     return format === "xlsx" ? workbook(text) : slides(text);
   }};
 })();
+
+// Native readers only pass bounded XML parts. Never display attachment markup as HTML.
+function officeText(parts) {
+  function read(path) {
+    const xml = parts[path];
+    if (/<!DOCTYPE/i.test(xml)) throw new Error("XML no permitido.");
+    const doc = new DOMParser().parseFromString(xml,"application/xml");
+    if (doc.querySelector("parsererror")) throw new Error("Documento dañado.");
+    return doc;
+  }
+  const nodes = (parent,tag) => Array.from(parent.getElementsByTagNameNS("*",tag));
+  const text = node => nodes(node,"t").map(t=>t.textContent).join("");
+  const shared = "xl/sharedStrings.xml";
+  const strings = parts[shared] ? nodes(read(shared),"si").map(text) : [];
+  const output = [];
+  for (const path of Object.keys(parts).sort((a,b)=>a.localeCompare(b,"en",{numeric:true}))) {
+    if (path===shared) continue;
+    const doc=read(path);
+    if (path.startsWith("xl/")) {
+      output.push(path.split("/").pop().split(".")[0]);
+      for (const row of nodes(doc,"row")) {
+        const cells = nodes(row,"c").map(c=>{
+          const v = nodes(c,"v")[0]?.textContent ?? text(c);
+          const value = c.getAttribute("t")==="s" ? strings[Number(v)] : v;
+          const ref = c.getAttribute("r");
+          return (ref ? ref+"=" : "") + (value || nodes(c,"f")[0]?.textContent || "");
+        });
+        output.push(cells.join("\t"));
+      }
+    } else {
+      if (path.startsWith("ppt/")) output.push("Diapositiva " + path.match(/\d+/)[0]);
+      for (const p of nodes(doc,"p")) output.push(text(p));
+    }
+  }
+  return output.join("\n").trim();
+}

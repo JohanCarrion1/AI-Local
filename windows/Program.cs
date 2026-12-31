@@ -181,7 +181,7 @@ sealed partial class Studio : Form {
             throw new Exception("Ruta de GitHub no permitida.");
         using var req=new HttpRequestMessage(new HttpMethod(method),"https://api.github.com"+path);
         req.Headers.Authorization=new AuthenticationHeaderValue("Bearer",auth);
-        req.Headers.UserAgent.ParseAdd("Milo-Studio/2.15.8");
+        req.Headers.UserAgent.ParseAdd("Milo-Studio/2.16.0");
         if(body!=null)req.Content=new StringContent(body.ToJsonString(),Encoding.UTF8,"application/json");
         using var res=await http.SendAsync(req);
         if(res.StatusCode==HttpStatusCode.NotFound)throw new Exception("GitHub no encontró la ruta. Comprueba la rama y los permisos.");
@@ -224,7 +224,7 @@ sealed partial class Studio : Form {
             case "attachFile": {
                 using var pick=new OpenFileDialog{Multiselect=true};
                 if(pick.ShowDialog()==DialogResult.OK)foreach(string f in pick.FileNames)
-                    Send("attachment",new{name=Path.GetFileName(f),text=ReadText(f),status="ok",purpose=Val(p,"purpose"),sessionId=Val(p,"sessionId")});
+                    AttachDocument(f,p);
                 break;
             }
             case "folderPick":PickFolder(true);break;

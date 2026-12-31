@@ -112,8 +112,8 @@
         <section id="library" class="page content-page hidden">
           <div class="page-heading">
             <span class="eyebrow">ELIGE TU INTELIGENCIA</span>
-            <h1>Descargar modelos</h1>
-            <p>Descarga una vez y conversa desde tu teléfono.</p>
+            <h1 id="catalogTitle">Descargar modelos</h1>
+            <p id="catalogHint"></p>
           </div>
           <div class="sectionhead">
             <h2>Catálogo local</h2>
@@ -126,11 +126,10 @@
             placeholder="Buscar Qwen, DeepSeek, Llama, Mistral…"
           />
           <div class="filters">
-            <button class="selected" data-filter="mobile">
+            <button class="selected" data-filter="all">Todos</button>
+            <button data-filter="mobile">
               Para tu celular · 2–6B</button
             ><button data-filter="powerful">Grandes · 7B+</button
-            ><button data-filter="all">Todos</button
-            ><button data-filter="code">Código</button
             ><button data-filter="reasoning">Razonamiento</button
             ><button data-filter="chat">Conversación</button
             ><button data-filter="vision">Visión</button
@@ -223,14 +222,7 @@
         </button>
       </nav>
       <div class="history-heading">
-        <span>Conversaciones</span
-        ><button
-          id="drawerNewChat"
-          class="quiet"
-          aria-label="Crear conversación"
-        >
-          ＋
-        </button>
+        <span>Conversaciones</span>
       </div>
       <label for="historySearch" class="sr">Buscar conversaciones</label
       ><input
@@ -240,6 +232,7 @@
         placeholder="Buscar chats…"
       />
       <div id="chatHistory" class="chat-history"></div>
+      <div class="drawer-footer">
       <button id="profileButton" class="profile-button" aria-haspopup="dialog">
         <span id="avatar" class="avatar">T</span
         ><span
@@ -247,6 +240,10 @@
           ><small>Personalización y ajustes</small></span
         ><span class="profile-dots" aria-hidden="true">···</span>
       </button>
+      <button id="drawerNewChat" class="icon-button" aria-label="Nuevo chat" title="Nuevo chat">
+        <svg viewBox="0 0 24 24"><path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7M10 14l1-4 9-9 3 3-9 9-4 1Z"/></svg>
+      </button>
+      </div>
     </aside>
     <dialog
       id="settings"
@@ -736,7 +733,7 @@
       <footer class="settings-footer">
       <small id="settingsStatus" role="status"
         >Los ajustes se guardan en este dispositivo.</small
-      ><small class="version">Milo · 2.15.8</small>
+      ><small class="version">Milo · 2.16.0</small>
       </footer>
     </dialog>
     <dialog
