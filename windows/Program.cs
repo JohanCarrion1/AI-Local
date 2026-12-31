@@ -27,7 +27,16 @@ static class Program {
             Application.Run(app);
             return app.ExitStatus;
         } catch(Exception ex) { Error(ex,test); return 1; }
-        finally { try { Directory.Delete(bundle,true); } catch(IOException) {} }
+        finally {
+            // Windows may briefly retain mapped engine files after process exit.
+            for (int attempt=0;attempt<5 && Directory.Exists(bundle);attempt++) {
+                try { Directory.Delete(bundle,true); break; }
+                catch(Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+                    if (attempt<4) Thread.Sleep(100*(attempt+1));
+                    else Trace.WriteLine(ex);
+                }
+            }
+        }
     }
     internal static void Error(Exception ex,bool test) {
         if(test) File.WriteAllText(Path.Combine(Path.GetTempPath(),"nexo-smoke.log"),ex.ToString());
@@ -269,7 +278,12 @@ sealed partial class Studio : Form {
     }
     void StopServer() {
         localOrigin=localKey="";
-        if(server!=null){if(!server.HasExited)server.Kill(true);server.Dispose();server=null;}
+        using var child=server;
+        server=null;
+        if (child==null || child.HasExited) return;
+        try { child.Kill(true); }
+        catch (InvalidOperationException) when (child.HasExited) { return; }
+        child.WaitForExit(5000);
     }
     string photoData="",photoId="";
     void PickPhoto(string sessionId) {
