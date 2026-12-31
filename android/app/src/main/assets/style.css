@@ -555,15 +555,16 @@ h3 {
   justify-content: space-between;
   color: var(--soft);
   font-size: 11px;
-  padding: 15px 12px 0;
+  padding: 12px 12px 7px;
 }
-.history-search {
-  margin: 0 6px 8px;
-  width: calc(100% - 12px);
-  padding: 8px 10px;
-  font-size: 11px;
-  background: transparent;
+#drawerNewChat {
+  display:inline-flex; align-items:center; gap:5px; white-space:nowrap;
+  background:var(--accent-soft); color:var(--accent-text);
+  padding:5px 10px; font-size:12px; font-weight:550; border-radius:16px; min-height:32px;
 }
+#drawerNewChat svg { width:15px; height:15px; stroke-width:1.8; }
+#drawerNewChat:hover { box-shadow:inset 0 0 0 1px currentColor; }
+
 .chat-history {
   overflow-y: auto;
   flex: 1;
@@ -606,7 +607,7 @@ h3 {
   margin-top: 10px;
   padding-top: 10px;
 }
-#drawerNewChat { color: var(--accent-text); background: var(--accent-soft); }
+
 .profile-button > span:nth-child(2) { min-width: 0; }
 .profile-button .avatar { flex-shrink: 0; }
 .profile-button {

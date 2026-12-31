@@ -225,14 +225,11 @@
       </nav>
       <div class="history-heading">
         <span>Conversaciones</span>
+        <button id="drawerNewChat" class="new-chat-button" aria-label="Nuevo chat" title="Nuevo chat">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7M10 14l1-4 9-9 3 3-9 9-4 1Z"/></svg>
+          <span>Nuevo chat</span>
+        </button>
       </div>
-      <label for="historySearch" class="sr">Buscar conversaciones</label
-      ><input
-        id="historySearch"
-        class="history-search"
-        type="search"
-        placeholder="Buscar chats…"
-      />
       <div id="chatHistory" class="chat-history"></div>
       <div class="drawer-footer">
       <button id="profileButton" class="profile-button" aria-haspopup="dialog">
@@ -241,9 +238,6 @@
           ><strong id="profileName">Mi perfil</strong
           ><small>Personalización y ajustes</small></span
         ><span class="profile-dots" aria-hidden="true">···</span>
-      </button>
-      <button id="drawerNewChat" class="icon-button" aria-label="Nuevo chat" title="Nuevo chat">
-        <svg viewBox="0 0 24 24"><path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7M10 14l1-4 9-9 3 3-9 9-4 1Z"/></svg>
       </button>
       </div>
     </aside>

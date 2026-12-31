@@ -255,12 +255,9 @@ page = function (id) {
 const chatRenderHistory = renderHistory;
 renderHistory = function () {
   if (section !== "imagine") return chatRenderHistory();
-  const root = $("chatHistory"),
-    query = $("historySearch").value.trim().toLocaleLowerCase("es");
+  const root = $("chatHistory");
   root.replaceChildren();
-  const items = readGallery().filter((g) =>
-    (g.prompt || "").toLocaleLowerCase("es").includes(query),
-  );
+  const items = readGallery();
   for (const item of items) {
     const b = el("button", "history-item");
     b.append(el("span", "history-icon", "▣"), el("span", "", item.prompt || "Imagen"));
@@ -275,7 +272,6 @@ renderHistory = function () {
   if (!items.length)
     root.append(el("small", "history-empty", "Aún no hay imágenes."));
 };
-$("historySearch").oninput = () => renderHistory();
 function newImageSession() {
   $("imgPrompt").value = "";
   $("imgSeed").value = "";

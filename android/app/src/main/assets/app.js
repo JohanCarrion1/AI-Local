@@ -191,8 +191,7 @@ function persist() {
   current.messages = messages;
   current.modelId = conversationModel;
   current.title =
-    messages
-      .find((m) => m.role === "user")
+    (messages.find(m => m.role === "user" && !m.hidden) || messages.find(m => m.role === "assistant" && !m.hidden))
       ?.content.replace(/\s+/g, " ")
       .trim()
       .slice(0, 64) || "Nuevo chat";
@@ -340,17 +339,13 @@ window.handleBack = () => {
   return false;
 };
 function renderHistory() {
-  const root = $("chatHistory"),
-    query = $("historySearch").value.trim().toLocaleLowerCase("es");
+  const root = $("chatHistory");
   root.replaceChildren();
   const items = store.sessions
     .slice()
     .sort((a,b) => prefs.historyOrder==="Alfabético" ? a.title.localeCompare(b.title,"es") :
       prefs.historyOrder==="Más antiguas" ? a.updatedAt-b.updatedAt : b.updatedAt-a.updatedAt)
-    .filter(
-      s => inSection(s) && (s.title.toLocaleLowerCase("es").includes(query) ||
-        (prefs.searchMessages && s.messages.some(m=>!m.hidden && m.content?.toLocaleLowerCase("es").includes(query)))),
-    );
+    .filter(s => inSection(s) && s.messages.some(m => !m.hidden && (m.role === "user" || (s.hadUserMessage && m.role === "assistant"))));
   for (const session of items) {
     const b = el(
       "button",
@@ -363,10 +358,9 @@ function renderHistory() {
   }
   if (!items.length)
     root.append(
-      el("small", "history-empty", "No hay conversaciones que coincidan."),
+      el("small", "history-empty", "Aún no hay conversaciones."),
     );
 }
-$("historySearch").oninput = renderHistory;
 function switchSession(id) {
   if (running)
     return toast("Detén la respuesta antes de cambiar de conversación.");
@@ -388,6 +382,8 @@ function newConversation() {
   if (running) return toast("Detén la respuesta antes de abrir otro chat.");
   persist();
   resumeAfterLoad = false;
+  if (!current.messages.length && !current.pending && !current.archived)
+    store.sessions = store.sessions.filter(s => s !== current);
   current = blankSession();
   current.modelId = (activeAllowed() && state.active) || prefModel() || "";
   store.sessions.push(current);

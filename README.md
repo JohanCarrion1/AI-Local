@@ -26,7 +26,7 @@ En Perfil conecta un token limitado a los repositorios necesarios. Para subir va
 
 ## Interfaz y personalización
 
-La app abre directamente el chat. El menú hamburguesa contiene **Chat predeterminado**, **Conectar a GitHub** y **Descargar modelos**, con historial y búsqueda de conversaciones debajo. Nuevo chat conserva las conversaciones anteriores; cada una puede reabrirse desde el historial. La conversación única de 2.2 se migra automáticamente al historial local.
+La app abre directamente el chat. En el menú lateral, pulsa **Nuevo chat** junto a **Conversaciones**. El historial de Chat y Code muestra cada conversación a partir del primer mensaje enviado. Abrir una conversación vacía no añade una fila. La conversación única de 2.2 se migra automáticamente al historial local.
 
 El perfil al pie del menú despliega los ajustes: nombre local, tema oscuro/claro/sistema, naranja predeterminado y otros acentos (azul, violeta, rosa, neutro y color personalizado), modelo preferido, carga automática opcional, contexto, máximo de respuesta e instrucciones del asistente. La opción de estadísticas y los recursos del dispositivo están en esos ajustes. Los colores y preferencias se guardan en el teléfono, y las barras del sistema siguen el tema claro u oscuro. Se conserva el paquete de actualización; no se conecta con Claude ni utiliza su servicio.
 

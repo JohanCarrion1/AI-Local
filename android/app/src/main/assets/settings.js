@@ -255,7 +255,6 @@ const preferences = [
   ["reading","userSide","Mis mensajes",["Derecha","Izquierda"]],
   ["reading","chatWidth","Ancho en pantallas grandes",["Normal","Estrecho","Amplio"]],
   ["reading","historyOrder","Orden de conversaciones",["Recientes","Alfabético","Más antiguas"]],
-  ["reading","searchMessages","Buscar también dentro de los mensajes",false],
   ["reading","autoFollow","Seguir la respuesta mientras se escribe",true],
   ["codeStyle","codeSize","Letra del código",["Normal","Pequeña","Grande","Muy grande"]],
   ["codeStyle","tabWidth","Ancho de tabulación",["8","2","4"]],

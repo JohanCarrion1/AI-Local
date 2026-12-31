@@ -138,9 +138,8 @@ with sync_playwright() as p:
     deliver(page, 'Segunda respuesta.')
     assert page.evaluate('store.sessions.length')==2
     page.locator('#menuToggle').click()
-    page.locator('#historySearch').fill('primera')
-    assert page.locator('.history-item').count()==1
-    page.locator('.history-item').click()
+    assert page.locator('.history-item').count()==2
+    page.locator('.history-item').filter(has_text='Mi primera').click()
     t118 = page.locator('.bubble.assistant').inner_text()
     assert 'Primera respuesta guardada.' in t118 and 'Guardar como' not in t118 and 'Copiar' not in t118, t118
 
@@ -192,7 +191,7 @@ with sync_playwright() as p:
     for category, changes in {
         'profile': {'displayName':'Ana'},
         'personal': {'privateGreeting':True},
-        'reading': {'chatFont':'Serif','lineSpace':'Amplio','userSide':'Izquierda','bubbleSpace':'Reducido','chatWidth':'Estrecho','historyOrder':'Alfabético','searchMessages':True,'autoFollow':False},
+        'reading': {'chatFont':'Serif','lineSpace':'Amplio','userSide':'Izquierda','bubbleSpace':'Reducido','chatWidth':'Estrecho','historyOrder':'Alfabético','autoFollow':False},
         'codeStyle': {'codeSize':'Grande','wrapCode':True,'highlightCode':False,'tabWidth':'4','exportType':'Word'},
         'voice': {'readCode':False},
         'keyboard': {'capitalize':False,'checkSpelling':False}
@@ -230,7 +229,7 @@ with sync_playwright() as p:
     assert opts.evaluate('calls.at(-1)[1].text')=='Respuesta secreta'
     opts.locator('#closeSettings').click()
     opts.locator('#menuToggle').click()
-    opts.locator('#historySearch').fill('secreta')
+    assert not opts.locator('#historySearch').count()
     assert opts.locator('.history-item').count()==1
     opts.close()
 
@@ -447,7 +446,7 @@ with sync_playwright() as p:
     assert think.locator('.text-selection textarea').input_value()=='Hola'
     think.keyboard.press('Escape')
     think.locator('.bubble.user').press('Enter')
-    think.locator('.file-trash').click()
+    think.locator('.user-menu[open] .file-trash').click()
     think.locator('#confirmYes').click()
     assert think.locator('.bubble.user').count()==0 and think.locator('.response-tools').count()==1
 
@@ -599,7 +598,7 @@ with sync_playwright() as p:
     mem.close()
 
     # Edit / regenerate keep both versions and navigation switches between them.
-    br=browser.new_page(viewport={'width':390,'height':844})
+    br=browser.new_page(has_touch=True,viewport={'width':390,'height':844})
     br.add_init_script('window.calls=[];window.Native={command:(a,d)=>calls.push([a,JSON.parse(d)])};try{localStorage.getItem("auren.section")||localStorage.setItem("auren.section","code")}catch(e){}')
     br.goto('http://127.0.0.1:8765');br.evaluate('(s)=>receive("state",s)',state)
     br.locator('#prompt').fill('Pregunta uno');br.locator('#send').click()
@@ -616,7 +615,11 @@ with sync_playwright() as p:
     br.get_by_role('button',name='Versión anterior').click()
     assert 'Respuesta A' in br.locator('.bubble.assistant').inner_text()
     assert br.locator('.bubble.user').inner_text() == 'Pregunta uno'
-    br.locator('.bubble.user').click(delay=560)
+    rect=br.locator('.bubble.user').bounding_box()
+    touch=br.context.new_cdp_session(br)
+    touch.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':rect['x']+12,'y':rect['y']+10}]})
+    br.locator('.user-menu[open]').wait_for()
+    touch.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
     assert br.locator('.user-menu button').all_inner_texts()==['Copiar','Editar','Seleccionar texto','Borrar']
     br.get_by_role('button',name='Editar',exact=True).click()
     br.locator('.edit-box').fill('Pregunta dos')
@@ -776,8 +779,13 @@ with sync_playwright() as p:
     cv.goto('http://127.0.0.1:8765')
     cv.evaluate('(s)=>receive("state",s)',{**state,'active':'code-vl4','installed':['code-vl4'],'activeContext':2048})
     cv.locator('#menuToggle').click()
-    assert cv.locator('.drawer-footer #drawerNewChat').is_visible() and not cv.locator('.history-heading button').count()
+    assert not cv.locator('.drawer-footer #drawerNewChat').count()
+    assert cv.locator('.history-heading #drawerNewChat').inner_text()=='Nuevo chat'
+    assert cv.locator('#drawerNewChat svg + span').is_visible()
+    assert not cv.locator('.history-item').count()
     cv.locator('#drawerNewChat').click()
+    cv.evaluate('renderHistory()')
+    assert not cv.locator('.history-item').count()
     cv.locator('#attach').click()
     cv.locator('.attach-item').first.click()
     assert cv.evaluate('calls.at(-1)[0]')=='image'

@@ -111,7 +111,7 @@ function messageDialog(label, type) {
   const dialog = el("dialog", "message-dialog " + type);
   dialog.setAttribute("aria-label", label);
   dialog.onclose = () => dialog.remove();
-  dialog.onclick = event => {
+  dialog.onpointerdown = event => {
     if (event.target === dialog) {
       const r = dialog.getBoundingClientRect();
       if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) dialog.close();
@@ -148,6 +148,7 @@ function bindUserMenu(b, m, i) {
     function item(icon, label, run) {
       const button = fileButton(icon, label, () => {
         menu.close();
+        menu.remove();
         if (valid()) run();
       });
       button.append(label);
@@ -161,6 +162,7 @@ function bindUserMenu(b, m, i) {
       confirmAction("Borrar mensaje", "Se borrará este mensaje con sus versiones. Se conservarán las respuestas.", () => {
         if (running || messages[i] !== m) return;
         messages.splice(i, 1);
+        current.hadUserMessage = true;
         messages.forEach((msg, index) => {
           delete msg.memory;
           if (index < i) saveLive(msg, index);
@@ -190,6 +192,10 @@ function bindUserMenu(b, m, i) {
       show();
     }
   };
+  // Android synthesizes a click on release, potentially over a newly opened menu item.
+  b.addEventListener("touchend", event => {
+    if (event.cancelable && document.querySelector(".user-menu[open]")) event.preventDefault();
+  }, {passive:false});
   b.onpointerdown = e => {
     cancel();
     if (!e.isPrimary || e.button || e.target.closest("button,textarea")) return;
