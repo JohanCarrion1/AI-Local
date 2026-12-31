@@ -289,7 +289,7 @@ function setSection(sec) {
     const preferred = state.models.find(
       (m) => m.id === prefModel() && state.installed.includes(m.id),
     );
-    if (preferred) beginLoad(preferred);
+    if (preferred && !window.MiloDesktop) beginLoad(preferred);
   }
 }
 document
@@ -725,7 +725,7 @@ function openFile(file, source) {
   });
   download.append("Descargar");
   head.append(fileButton("copy","Copiar",()=>mdHandlers.copy(file.code)),download);
-  const body = source ? source.cloneNode(true) : el("pre","message-code",file.code);
+  const body = source ? source.cloneNode(true) : el("pre","message-code full-response",file.code);
   dialog.append(head,body);
   document.body.append(dialog);
   dialog.onclose = () => dialog.remove();
@@ -1117,7 +1117,7 @@ $("send").onclick = () => {
     return;
   }
   // A cold start can resume the conversation's installed model on Send.
-  const resume = !remoteModel() && !state.active && messages.length && !attachment &&
+  const resume = !window.MiloDesktop && !remoteModel() && !state.active && messages.length && !attachment &&
     state.models.find(m => m.id === current.modelId && modelAllowed(m) && state.installed.includes(m.id));
   if (!resume && !activeAllowed()) {
     openPicker();
@@ -1128,7 +1128,7 @@ $("send").onclick = () => {
     );
   }
   const m = state.models.find((m) => m.id === state.active);
-  if (attachment && (remoteModel() || !m?.vision))
+  if (attachment && !(window.MiloDesktop && remoteModel()?.vision) && (remoteModel() || !m?.vision))
     return toast("Elige un modelo de visión para interpretar imágenes.", true);
   continuationRounds = 0;
   toolRounds = 0;
@@ -1217,7 +1217,7 @@ function startChat() {
   current.requestId = makeId();
   current.requestWorkspace = workspaceReference(current.workspace);
   const activeModel = state.models.find((m) => m.id === state.active);
-  const latestPhoto = !remoteModel() && activeModel?.vision
+  const latestPhoto = window.MiloDesktop ? (remoteModel()?.vision && attachment || null) : !remoteModel() && activeModel?.vision
     ? messages
         .slice()
         .reverse()
@@ -1531,7 +1531,7 @@ function renderModels() {
     card.append(top);
     if (m.id === recommendedId)
       card.append(
-        el("p", "recommended-badge", "★ Recomendado para tu teléfono"),
+        el("p", "recommended-badge", "★ Recomendado para tu dispositivo"),
       );
     card.append(el("p", "", m.description));
     if (images) {
@@ -1596,13 +1596,18 @@ function renderModels() {
           return;
         }
         if (running) return;
-        const load = () => beginLoad(m);
+        const load = () => {
+          if (window.MiloDesktop) {
+            toast("Abriendo " + m.name + "…");
+            command("openCatalog",{id:m.id});
+          } else beginLoad(m);
+        };
         // RAM estimates are advisory. Loading opens chat directly.
         if (assessModel(m).level === "large")
           confirmAction(
             "Modelo muy grande",
             assessModel(m).reasons.join("\n") +
-              "\nPuedes intentar cargarlo; Android puede cerrar la app si no hay memoria suficiente.",
+              "\nPuedes intentar cargarlo; El sistema puede cerrar la app si no hay memoria suficiente.",
             load,
             "Cargar modelo",
           );
@@ -1615,7 +1620,7 @@ function renderModels() {
           "Descargar " + m.name,
           warning +
             (assessment.bytes / 1e9).toFixed(2) +
-            " GB. Se recomienda Wi-Fi. La descarga no garantiza que el teléfono pueda ejecutar el modelo.",
+            " GB. Se recomienda Wi-Fi. La descarga no garantiza que el dispositivo pueda ejecutar el modelo.",
           () => command("download", { id: m.id }),
         );
       }
@@ -1646,7 +1651,7 @@ function renderModels() {
     progress.id = "progress-" + m.id;
     card.append(progress);
     if (available) {
-      const remove = el("button", "quiet", "Eliminar del teléfono");
+      const remove = el("button", "quiet", "Eliminar del dispositivo");
       remove.onclick = () => {
         if (running)
           return toast("Espera a que termine la operación del modelo.");
@@ -1943,7 +1948,7 @@ window.receive = (type, data) => {
       }
       if (!autoLoadAttempted) {
         autoLoadAttempted = true;
-        if (prefs.autoLoad && prefModel() && !activeAllowed() && !running)
+        if (!window.MiloDesktop && prefs.autoLoad && prefModel() && !activeAllowed() && !running)
           loadDefault();
       }
       renderChat();

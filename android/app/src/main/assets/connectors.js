@@ -5,7 +5,11 @@ try {
   const saved = JSON.parse(localStorage.getItem("nexo.server"));
   if (saved?.model && saved.url && /^https?:/.test(new URL(saved.url).protocol)) endpoint = saved;
 } catch {}
-function remoteModel() { return endpoint; }
+function remoteModel() {
+  if (window.MiloDesktop && endpoint?.modelId &&
+      !modelAllowed(state.models.find(m=>m.id===endpoint.modelId))) return null;
+  return endpoint;
+}
 function serverLabel() {
   $("serverStatus").textContent = endpoint ? "Activo · "+endpoint.model+" · "+endpoint.url : "Inferencia en el dispositivo";
 }

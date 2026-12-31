@@ -51,6 +51,8 @@ function openMenu() {
   };
   add("Imagen", "Pregúntale sobre una foto", () => {
     const m = state.models.find((m) => m.id === state.active);
+    if (window.MiloDesktop && remoteModel()?.vision)
+      return command("image", {sessionId:current.id});
     if (!modelAllowed(m) || !m.vision || remoteModel()) {
       page("library");
       document.querySelector('[data-filter="vision"]').click();

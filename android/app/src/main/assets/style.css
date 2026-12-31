@@ -1041,6 +1041,8 @@ dialog p {
 }
 .message-code {
   white-space: pre;
+  overflow-wrap: normal;
+  overscroll-behavior-x: contain;
   overflow-x: auto;
   font: 12px/1.65 monospace;
   background: var(--surface);
@@ -1582,7 +1584,6 @@ dialog.settings-dialog .dialog-heading {
     -webkit-mask-image: linear-gradient(transparent, black 14px, black calc(100% - 12px), transparent);
     mask-image: linear-gradient(transparent, black 14px, black calc(100% - 12px), transparent);
   }
-  #messages .message-code { white-space: pre-wrap; overflow-wrap: anywhere; }
   .composer-area { padding: 3px 10px 8px; }
   .composer-row { display: flex; align-items: flex-end; }
   .composer { flex: 1; min-width: 0; padding: 6px; border-radius: 30px; }
@@ -1617,8 +1618,10 @@ dialog.settings-dialog .dialog-heading {
 .file-viewer .file-download { color: var(--accent-text); font-size: 13px; }
 .file-viewer .message-code {
   flex: 1; min-height: 0; overflow: auto; margin: 0; border: 0; background: none;
-  white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px;
+  font-size: 13px;
 }
+
+.file-viewer .full-response { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 #printDocument { display: none; }
 @media print {

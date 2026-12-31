@@ -4,14 +4,14 @@
  const w=window.chrome.webview;
  const send=(action,data={})=>w.postMessage({action,data});
  const wait=new Map(),enc=encodeURIComponent, path=s=>s.split("/").map(enc).join("/");
- let account={connected:false},engine=null;
+ let account={connected:false},engine=null,catalog={};
  const api=(route,method="GET",body)=>new Promise((resolve,reject)=>{
    const id=crypto.randomUUID();
    wait.set(id,r=>r.error?reject(new Error(r.error)):resolve(r.result));
    send("api",{id,path:route,method,body});
  });
  const notify=(type,data)=>window.receive(type,data);
- const refresh=()=>notify("state",{...account,models:[],installed:[],active:"",ram:0,available:0,budget:0,reserve:0,storage:0,usage:[],device:"Windows x64"});
+ const refresh=()=>notify("state",{...account,models:[],installed:[],active:"",ram:0,available:0,budget:0,reserve:0,storage:0,usage:[],device:"Windows x64",...catalog});
  const base=p=>{
    if(!/^[\w.-]+\/[\w.-]+$/.test(p.repo)||p.repo.split("/").some(s=>s===".."||s==="."))throw Error("Selecciona un repositorio.");
    return "/repos/"+p.repo;
@@ -20,9 +20,10 @@
  w.addEventListener("message",({data:{type,data}})=>{
    if(type==="apiResult"){wait.get(data.id)?.(data);wait.delete(data.id);return;}
    if(type==="account"){account=data;refresh();if(recoveringPending)applyInference({active:"",job:{}});return;}
+   if(type==="catalog"){catalog=data;refresh();return;}
    if(type==="configure")return openServer();
    if(type==="gguf"){
-     engine=data;endpoint=data;serverLabel();renderChat();updateHeader();toast("Modelo listo.");return;
+     engine=data;endpoint=data;if(data.modelId && currentPage==="library" && remoteModel())page("chat");serverLabel();renderChat();updateHeader();toast("Modelo listo.");return;
    }
    notify(type,data);
  });
@@ -136,7 +137,8 @@
  }};
  document.addEventListener("DOMContentLoaded",()=>{
    if(section==="imagine")setSection("chat");
-   document.querySelectorAll('[data-section="imagine"],[data-page="library"]').forEach(n=>n.remove());
+   document.querySelector('[data-section="imagine"]').remove();
+   document.querySelector('[data-filter="mobile"]').textContent="Ligeros · 2–6B";
 
    $("defaultModel").closest("section").querySelectorAll("label[for=defaultModel],label[for=defaultModelCode],#defaultModel,#defaultModelCode").forEach(n=>n.hidden=true);
    $("autoLoad").closest("label").hidden=true;
@@ -147,8 +149,8 @@
    const gguf=el("button","secondary","Abrir modelo GGUF…");gguf.onclick=()=>send("pickGGUF");
    $("serverGroup").prepend(gguf);
    openPicker=openServer;
-   $("modelSwitch").onclick=openServer;
-   $("attach").addEventListener("click",()=>queueMicrotask(()=>$("attachMenu")?.querySelector("button")?.remove()));
+   $("modelSwitch").onclick=()=>currentPage==="library"?page("chat"):openServer();
+
    send("state");
  });
 })();

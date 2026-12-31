@@ -268,7 +268,7 @@ with sync_playwright() as p:
     assert not recovery.locator('#chatHint').is_visible()
     navigate(recovery,'library')
     recovery.locator('[data-filter="all"]').click()
-    recovery.locator('[data-model="qwen7"] button').filter(has_text='Eliminar del teléfono').click()
+    recovery.locator('[data-model="qwen7"] button').filter(has_text='Eliminar del dispositivo').click()
     recovery.locator('#confirmYes').click()
     assert recovery.evaluate('running && operationKind === "delete"')
     recovery.evaluate('receive("idle",true)')
@@ -448,7 +448,8 @@ with sync_playwright() as p:
         md.set_viewport_size(dict(width=width, height=height))
         assert md.evaluate("""() => {
             const pre = document.querySelector('.message-code');
-            pre.textContent = 'item'.repeat(150);
+            pre.textContent = 'item '.repeat(150);
+            pre.scrollLeft = 140;
             const rect = sel => document.querySelector(sel).getBoundingClientRect();
             const log = document.querySelector('#messages');
             log.scrollTop = log.scrollHeight;
@@ -456,8 +457,11 @@ with sync_playwright() as p:
                 && rect('#messages').bottom <= rect('.composer').top + 1
                 && rect('.composer').bottom <= innerHeight + 1
                 && rect('.bubble:last-child').bottom <= rect('#messages').bottom + 1
-                && pre.scrollWidth <= pre.clientWidth + 1 && log.scrollWidth <= log.clientWidth + 1;
+                && pre.scrollLeft > 0 && log.scrollLeft === 0 && log.scrollWidth <= log.clientWidth + 1;
         }"""), width
+    md.locator('.file-expand').first.click()
+    assert md.locator('.file-viewer pre').evaluate('(pre)=>{pre.scrollLeft=80;return pre.scrollLeft>0}')
+    md.locator('.file-viewer .file-back').click()
     md.set_viewport_size(dict(width=1100, height=800))
     assert md.locator('#topbar').bounding_box()['height'] == 64
 

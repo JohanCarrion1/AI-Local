@@ -48,6 +48,7 @@ sealed partial class Studio : Form {
     string Credential => Path.Combine(home,"account.bin");
     public Studio(string bundle,bool test) {
         smoke=test;
+        catalog=JsonNode.Parse(File.ReadAllText(Path.Combine(bundle,"ui","models.json")))!.AsArray();
         Text="Milo Studio"; Width=1400; Height=930; MinimumSize=new Size(920,620);
         BackColor=Color.FromArgb(26,24,22); ForeColor=Color.WhiteSmoke;
         Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
@@ -88,6 +89,13 @@ sealed partial class Studio : Form {
                     if(!smoke) return;
                     try {
                         string ready=await core.ExecuteScriptAsync("typeof receive==='function' && !!document.querySelector('#serverUrl') && typeof deskCall==='function' && typeof Native.command==='function' && typeof openPicker==='function' && !!document.querySelector('#serverGroup button')");
+                        CatalogState();
+                        string loaded="false";
+                        for (int attempt=0;attempt<40 && loaded!="true";attempt++) {
+                            await Task.Delay(100);
+                            loaded=await core.ExecuteScriptAsync("state.models.some(m=>m.kind==='code' && m.vision) && !!document.querySelector('[data-page=library]')");
+                        }
+                        if(loaded!="true") throw new Exception("No se recibió el catálogo de Windows.");
                         string settings=await core.ExecuteScriptAsync("openSettings('appearance'); document.querySelector('#settings').open && !document.querySelector('[data-settings-panel=appearance]').hidden && !document.querySelector('#settingsNav [data-target=resources]')");
                         if(settings!="true") throw new Exception("No se pudo abrir Apariencia en Windows.");
                         await core.ExecuteScriptAsync("document.querySelector('#settings').close()");
@@ -143,6 +151,14 @@ sealed partial class Studio : Form {
         try {
             var config=p["server"]!.AsObject();
             var uri=Endpoint(Val(config,"url"),"/chat/completions");
+            if (Val(p,"imageId").Length>0) {
+                if (localOrigin!=uri.GetLeftPart(UriPartial.Authority) || photoId!=Val(p,"imageId") || photoData=="")
+                    throw new IOException("Vuelve a adjuntar la foto al modelo local.");
+                var message=p["messages"]!.AsArray().Last(m=>m?["imageId"]?.ToString()==photoId)!;
+                message["content"]=new JsonArray(
+                    new JsonObject{["type"]="text",["text"]=message["content"]?.ToString()},
+                    new JsonObject{["type"]="image_url",["image_url"]=new JsonObject{["url"]=photoData}});
+            }
             var data=new {model=Val(config,"model"),messages=p["messages"],stream=true,max_tokens=p["maxTokens"],
                 temperature=p["sampling"]?["temp"]?.GetValue<double>() ?? (Val(p,"creativity")=="precise"?0.2:Val(p,"creativity")=="creative"?1.0:0.7)};
             using var req=new HttpRequestMessage(HttpMethod.Post,uri){Content=new StringContent(JsonSerializer.Serialize(data),Encoding.UTF8,"application/json")};
@@ -192,7 +208,11 @@ sealed partial class Studio : Form {
 
     async Task HandleCommand(string op,JsonObject p) {
         switch(op) {
-            case "state":State();break;
+            case "state":State();CatalogState();break;
+            case "image": PickPhoto(Val(p,"sessionId"));break;
+            case "clearImage": photoData=photoId="";break;
+            case "download": case "openCatalog": case "cancel": case "delete":
+                await CatalogCommand(op,Val(p,"id")); break;
             case "serverModels": {
                 var url=Endpoint(Val(p,"url"),"/models");
                 using var cts=new CancellationTokenSource(15000);
@@ -237,13 +257,30 @@ sealed partial class Studio : Form {
         localOrigin=localKey="";
         if(server!=null){if(!server.HasExited)server.Kill(true);server.Dispose();server=null;}
     }
+    string photoData="",photoId="";
+    void PickPhoto(string sessionId) {
+        using var picker=new OpenFileDialog{Filter="Fotos|*.png;*.jpg;*.jpeg;*.bmp"};
+        if (picker.ShowDialog(this)!=DialogResult.OK) return;
+        using var image=Image.FromFile(picker.FileName);
+        string Preview(int max) {
+            double ratio=Math.Min(1d,max/(double)Math.Max(image.Width,image.Height));
+            using var scaled=new Bitmap(image,Math.Max(1,(int)(image.Width*ratio)),Math.Max(1,(int)(image.Height*ratio)));
+            using var bytes=new MemoryStream();
+            scaled.Save(bytes,System.Drawing.Imaging.ImageFormat.Jpeg);
+            return "data:image/jpeg;base64,"+Convert.ToBase64String(bytes.ToArray());
+        }
+        photoData=Preview(1280);
+        photoId=Guid.NewGuid().ToString("N");
+        Send("image",new{status="ready",sessionId,id=photoId,name=Path.GetFileName(picker.FileName),
+            width=image.Width,height=image.Height,thumbnail=Preview(160)});
+    }
     async Task LoadGGUF() {
         if(generation!=null)return;
         using var picker=new OpenFileDialog{Filter="Modelos GGUF|*.gguf"};
         if(picker.ShowDialog()!=DialogResult.OK)return;
         await StartModel(picker.FileName);
     }
-    async Task StartModel(string filename) {
+    async Task StartModel(string filename,string? projector=null,string? modelId=null) {
         StopServer();
         int port;
         using(var bind=new TcpListener(IPAddress.Loopback,0)){bind.Start();port=((IPEndPoint)bind.LocalEndpoint).Port;}
@@ -251,6 +288,7 @@ sealed partial class Studio : Form {
         string key=Guid.NewGuid().ToString("N");
         var info=new ProcessStartInfo(serverExe){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=Path.GetDirectoryName(serverExe)!};
         foreach(var arg in new[]{"--host","127.0.0.1","--port",port.ToString(),"-m",filename,"-c","4096","--alias",Path.GetFileNameWithoutExtension(filename),"--api-key",key})info.ArgumentList.Add(arg);
+        if (projector!=null) {info.ArgumentList.Add("--mmproj");info.ArgumentList.Add(projector);}
         var child=Process.Start(info)!;server=child;
         Log("Cargando "+filename);
         for(int n=0;n<180;n++){
@@ -263,7 +301,7 @@ sealed partial class Studio : Form {
                 using var res=await http.SendAsync(req);
                 if(res.IsSuccessStatusCode) {
                     localOrigin=host;localKey=key;
-                    Send("gguf",new{url=host+"/v1",model=Path.GetFileNameWithoutExtension(filename)});
+                    Send("gguf",new{url=host+"/v1",model=Path.GetFileNameWithoutExtension(filename),modelId,vision=projector!=null});
                     Log("Modelo listo en "+host);return;
                 }
             }catch(HttpRequestException){}
