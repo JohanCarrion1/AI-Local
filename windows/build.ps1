@@ -1,3 +1,4 @@
+param([switch]$SkipSmoke)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 Set-Location $PSScriptRoot
@@ -42,9 +43,11 @@ Compress-Archive -Path bundle/* -DestinationPath bundle.zip -Force
 dotnet publish Milo.csproj -c Release -r win-x64 --self-contained true -p:Version=$version -o ../dist
 $exe = "$PWD/../dist/Milo-$version.exe"
 Move-Item ../dist/Milo.exe $exe -Force
+if (!$SkipSmoke) {
 python ../android/tests/download_fixtures.py "$env:RUNNER_TEMP/fixtures" qwen05
 $env:MILO_TEST_GGUF = "$env:RUNNER_TEMP/fixtures/qwen05-0.gguf"
 $proc = Start-Process $exe -ArgumentList '--smoke' -PassThru
 if (!$proc.WaitForExit(180000)) { $proc.Kill(); throw 'Desktop smoke test timed out' }
 if ($proc.ExitCode -ne 0) { Get-Content "$env:TEMP/nexo-smoke.log" -ErrorAction SilentlyContinue; throw "Desktop smoke test failed $($proc.ExitCode)" }
+}
 Get-FileHash $exe
