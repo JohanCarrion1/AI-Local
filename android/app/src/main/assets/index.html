@@ -275,7 +275,7 @@
         <h3>Código y archivos</h3>
         <pre class="code-sample"><code><span class="tk-k">const</span> saludo = <span class="tk-s">"Hola, Milo"</span>;</code></pre>
       </section>
-      <section class="settings-group" data-settings-panel="studio" data-desktop-only data-label="Editor de Windows">
+      <section class="settings-group" data-settings-panel="studio" data-desktop-only data-winforms-only data-label="Editor de Windows">
         <h3>Editor de Windows</h3>
         <p>Los cambios se aplican al editor, los archivos y la consola al volver al proyecto.</p>
       </section>
@@ -596,6 +596,55 @@
         </div>
         <small id="serverStatus" role="status"></small>
       </section>
+      <section class="settings-group" data-settings-panel="engine" data-desktop-only data-electron-only data-label="Motor y API local" id="engineGroup">
+        <h3>Motor llama.cpp</h3>
+        <p class="muted">Control total del motor en tu PC. Los cambios se aplican al cargar un modelo; usa «Recargar» para reiniciar el que está activo.</p>
+        <label for="engBackend">Aceleración</label>
+        <select id="engBackend"></select>
+        <div class="row">
+          <button class="secondary" id="engInstall">Instalar la variante elegida</button>
+          <small id="engBackendInfo" role="status"></small>
+        </div>
+        <label for="engGpu">Capas en GPU (−1 = todas, 0 = solo CPU)</label>
+        <input id="engGpu" type="number" min="-1" max="999" step="1"/>
+        <label for="engCtx">Contexto (tokens)</label>
+        <input id="engCtx" type="number" min="512" max="1048576" step="512"/>
+        <label for="engKv">Cuantización de la caché KV</label>
+        <select id="engKv"><option value="f16">f16 · máxima calidad</option><option value="q8_0">q8_0 · mitad de memoria</option><option value="q4_0">q4_0 · un cuarto de memoria</option></select>
+        <label for="engThreads">Hilos de CPU (0 = automático)</label>
+        <input id="engThreads" type="number" min="0" max="256" step="1"/>
+        <label for="engBatch">Lote de procesamiento</label>
+        <input id="engBatch" type="number" min="32" max="8192" step="32"/>
+        <label for="engMoe">Expertos MoE en RAM (capas; −1 = todos, 0 = ninguno)</label>
+        <input id="engMoe" type="number" min="-1" max="999" step="1"/>
+        <label for="engSlots">Conversaciones en paralelo (slots)</label>
+        <input id="engSlots" type="number" min="1" max="32" step="1"/>
+        <label class="check"><input id="engFlash" type="checkbox"/> Flash attention</label>
+        <label class="check"><input id="engMlock" type="checkbox"/> Bloquear el modelo en RAM (mlock)</label>
+        <label class="check"><input id="engMmap" type="checkbox"/> Mapear el archivo en memoria (mmap)</label>
+        <label class="check"><input id="engMulti" type="checkbox"/> Mantener varios modelos cargados a la vez</label>
+        <label for="engExtra">Argumentos extra de llama-server</label>
+        <input id="engExtra" type="text" placeholder="--rope-scaling yarn --jinja" autocapitalize="none" spellcheck="false"/>
+        <div class="row">
+          <button id="engSave" class="primary">Guardar ajustes</button>
+          <button id="engReload" class="secondary">Guardar y recargar modelo activo</button>
+        </div>
+        <h3>Modelos cargados</h3>
+        <div id="engLoaded" class="muted">Ninguno.</div>
+        <h3>Servidor API compatible con OpenAI</h3>
+        <p class="muted">Publica los modelos cargados en <code>/v1/chat/completions</code> y <code>/v1/models</code> para VS Code, scripts u otras apps.</p>
+        <label class="check"><input id="apiOn" type="checkbox"/> Activar el servidor</label>
+        <label for="apiPort">Puerto</label>
+        <input id="apiPort" type="number" min="1024" max="65535" step="1"/>
+        <label class="check"><input id="apiLan" type="checkbox"/> Permitir otros equipos de la red (requiere clave)</label>
+        <label for="apiKey">Clave de API (opcional en este equipo)</label>
+        <input id="apiKey" type="text" autocapitalize="none" spellcheck="false" autocomplete="off"/>
+        <div class="row">
+          <button id="apiSave" class="primary">Aplicar</button>
+          <button id="apiCopy" class="secondary">Copiar URL</button>
+        </div>
+        <small id="apiStatus" role="status"></small>
+      </section>
       <section class="settings-group" data-settings-panel="github" data-label="GitHub" id="githubGroup">
         <h3>GitHub</h3>
         <p class="muted">Conecta tu cuenta con un token para leer, buscar y editar tus repositorios, también los grandes. Necesita Internet.</p>
@@ -721,7 +770,7 @@
       <footer class="settings-footer">
       <small id="settingsStatus" role="status"
         >Los ajustes se guardan en este dispositivo.</small
-      ><small class="version">Milo · 2.16.3</small>
+      ><small class="version">Milo · 2.17.0</small>
       </footer>
     </dialog>
     <dialog

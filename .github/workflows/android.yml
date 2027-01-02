@@ -1,8 +1,8 @@
-name: Milo • Android APK + Windows EXE
+name: Milo • Android APK + Windows + Linux
 on:
   push:
     branches: [main]
-    paths: ["windows/**", "android/**", ".github/workflows/android.yml"]
+    paths: ["windows/**", "desktop/**", "android/**", ".github/workflows/android.yml"]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -27,6 +27,89 @@ jobs:
         with:
           name: Milo-Windows-x64-EXE
           path: dist/Milo-*.exe
+          if-no-files-found: error
+          retention-days: 30
+  desktop:
+    name: desktop (${{ matrix.label }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2025
+            label: Windows
+            platform: win32
+            artifact: Milo-Desktop-Windows-x64
+            pack: dist:win
+            unpacked: dist/win-unpacked/Milo.exe
+          - os: ubuntu-24.04
+            label: Linux
+            platform: linux
+            artifact: Milo-Desktop-Linux-x64
+            pack: dist:linux
+            unpacked: dist/linux-unpacked/milo
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Unit tests and syntax checks
+        shell: bash
+        run: |
+          npm test
+          for f in src/*.js ui/*.js scripts/*.mjs; do node --check "$f"; done
+          node --check ../windows/desktop.js
+      - name: Shared UI bundle (same web UI as the APK)
+        run: node scripts/prepare-bundle.mjs
+      - name: Download and verify llama.cpp engines (CPU + Vulkan)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/fetch-engines.mjs ${{ matrix.platform }} cpu vulkan
+      - name: Package
+        run: npm run ${{ matrix.pack }}
+      - name: Fixture model for the engine smoke test
+        shell: bash
+        run: python3 ../android/tests/download_fixtures.py "$RUNNER_TEMP/fixtures" qwen05
+      - name: Smoke test the packaged app (UI, engine, OpenAI API, documents)
+        if: matrix.platform == 'linux'
+        env:
+          MILO_TEST_GGUF: ${{ runner.temp }}/fixtures/qwen05-0.gguf
+          MILO_SMOKE_LOG: ${{ runner.temp }}/smoke.log
+          MILO_NO_SANDBOX: "1"
+        run: |
+          set +e
+          timeout 600 xvfb-run -a "${{ matrix.unpacked }}" --smoke --disable-gpu
+          code=$?
+          cat "$MILO_SMOKE_LOG" || true
+          exit $code
+      - name: Smoke test the packaged app (UI, engine, OpenAI API, documents)
+        if: matrix.platform == 'win32'
+        shell: pwsh
+        env:
+          MILO_TEST_GGUF: ${{ runner.temp }}\fixtures\qwen05-0.gguf
+          MILO_SMOKE_LOG: ${{ runner.temp }}\smoke.log
+        run: |
+          $p = Start-Process -FilePath "${{ matrix.unpacked }}" -ArgumentList "--smoke","--disable-gpu" -PassThru -Wait
+          if (Test-Path $env:MILO_SMOKE_LOG) { Get-Content $env:MILO_SMOKE_LOG }
+          exit $p.ExitCode
+      - name: Collect installers
+        shell: bash
+        run: |
+          mkdir -p ../out
+          cp dist/Milo-Desktop-* ../out/ 2>/dev/null || true
+          rm -f ../out/*.blockmap ../out/*.yml
+          ls -la ../out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: out/Milo-Desktop-*
           if-no-files-found: error
           retention-days: 30
   build:
@@ -81,7 +164,7 @@ jobs:
   publish:
     # Use [build only] to rebuild the artifacts without publishing a GitHub Release.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[build only]')
-    needs: [build, windows]
+    needs: [build, windows, desktop]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -98,8 +181,11 @@ jobs:
       - name: Verify and publish the APK
         run: |
           set -euo pipefail
-          exe=$(ls apk/Milo-*.exe)
-          apk=$(ls apk/Milo-*.apk)
+          exe=$(ls apk/Milo-[0-9]*.exe)
+          apk=$(ls apk/Milo-[0-9]*.apk)
+          desktop=$(ls apk/Milo-Desktop-*)
+          test -n "$desktop"
+          ls apk/Milo-Desktop-*Windows* apk/Milo-Desktop-*Linux* >/dev/null
           version=$(basename "$apk" .apk | sed 's/^Milo-//')
           python3 - "$apk" "$version" <<'PY'
           import sys, zipfile
@@ -111,12 +197,12 @@ jobs:
           PY
           sha=$(sha256sum "$apk" | cut -d' ' -f1)
           tag="v$version"
-          notes="Android ARM64 y Windows x64. Descarga Milo-$version.apk y ábrelo directamente. SHA-256: $sha"
+          notes="Milo $version. Android ARM64: Milo-$version.apk. Milo Desktop (Windows x64 y Linux x86_64, con motor llama.cpp, API OpenAI local y control total): Milo-Desktop-$version-*. Milo Studio (Windows, editor nativo): Milo-$version.exe. SHA-256 del APK: $sha"
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" "$apk" "$exe" --clobber
+            gh release upload "$tag" "$apk" "$exe" $desktop --clobber
             gh release edit "$tag" --notes "$notes" --draft=false
           else
-            gh release create "$tag" "$apk" "$exe" --target "$GITHUB_SHA" --title "Milo $version · Android APK" --notes "$notes"
+            gh release create "$tag" "$apk" "$exe" $desktop --target "$GITHUB_SHA" --title "Milo $version · Android + Windows + Linux" --notes "$notes"
           fi
           printf '### APK Android\n\n[Descargar Milo %s](https://github.com/%s/releases/download/%s/Milo-%s.apk)\n' "$version" "$GH_REPO" "$tag" "$version" >> "$GITHUB_STEP_SUMMARY"
 

@@ -63,3 +63,8 @@ temp/
 .gradle/
 .cxx/
 local.properties
+
+# Milo Desktop (Electron)
+desktop/node_modules/
+desktop/bundle/
+desktop/dist/
