@@ -5,7 +5,7 @@ let toolRounds = 0;
 let alwaysAllow = false;
 const toolWaiters = new Map();
 const FILES_TOTAL_CHARS = 24000;
-const TOOL_VERBS = { list: "Ver carpeta", read: "Leer", write: "Escribir", mkdir: "Crear carpeta" };
+const TOOL_VERBS = { list: "Ver carpeta", read: "Leer", write: "Escribir", mkdir: "Crear carpeta", search: "Buscar" };
 
 function folderPrompt() {
   if (!folderName) return "";
@@ -14,6 +14,7 @@ function folderPrompt() {
     folderName +
     "» del usuario. Para usarla escribe un bloque por acción y luego DETENTE; el resultado llegará en el siguiente mensaje:\n" +
     "```auren-list .\n```\n```auren-read ruta/archivo.txt\n```\n```auren-write ruta/archivo.py\n(contenido completo del archivo)\n```\n```auren-mkdir ruta/carpeta\n```\n" +
+    (window.MiloElectron ? "```auren-search texto a buscar\n```\n(busca el texto en todos los archivos de la carpeta y devuelve archivo:línea; en `auren-read` los PDF, Word, Excel y PowerPoint se leen como texto)\n" : "") +
     "Reglas: rutas relativas a la carpeta, sin «..». Para escribir envía el archivo completo, no fragmentos. Si el contenido incluye ``` usa una valla de cuatro comillas invertidas. No existe acción de borrar. No afirmes que hiciste algo hasta ver el resultado. Para cualquier otra respuesta usa texto normal."
   );
 }
@@ -115,7 +116,7 @@ function toolChips(text) {
 function parseTools(text) {
   const ops = [];
   const re =
-    /^[ \t]*(`{3,})[ \t]*auren-(list|read|write|mkdir|gh-repos|gh-list|gh-read|gh-find|gh-search|gh-write|gh-branch|gh-pr|gh-runs|gh-workflows|gh-commits|gh-issues|gh-pulls|gh-branches|gh-dispatch)[ \t]*([^\n`]*)\n([\s\S]*?)\n?^[ \t]*\1[ \t]*$/gm;
+    /^[ \t]*(`{3,})[ \t]*auren-(list|read|write|mkdir|search|gh-repos|gh-list|gh-read|gh-find|gh-search|gh-write|gh-branch|gh-pr|gh-runs|gh-workflows|gh-commits|gh-issues|gh-pulls|gh-branches|gh-dispatch)[ \t]*([^\n`]*)\n([\s\S]*?)\n?^[ \t]*\1[ \t]*$/gm;
   let m;
   while ((m = re.exec(text))) {
     const path = m[3].trim().replace(/^["'`]|["'`]$/g, "") || ".";
