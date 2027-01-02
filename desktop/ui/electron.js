@@ -108,12 +108,102 @@
     command("engineGet");
   }
 
+
+  /* ---------- proveedores de API en la nube ---------- */
+  let providers = null, probed = null;
+  const P = (id) => document.getElementById(id);
+  function currentProvider() {
+    return providers?.list.find((x) => x.id === P("provSelect").value);
+  }
+  function renderProviders() {
+    if (!providers || !P("providersGroup")) return;
+    const select = P("provSelect");
+    if (!select.options.length) {
+      for (const x of providers.list) select.append(new Option(x.label, x.id));
+    }
+    for (const o of select.options) {
+      const x = providers.list.find((y) => y.id === o.value);
+      o.textContent = x.label + (x.hasKey ? " ✓" : "");
+    }
+    const x = currentProvider();
+    P("provCustom").classList.toggle("hidden", !x.custom);
+    if (x.custom && document.activeElement !== P("provBase")) {
+      P("provBase").value = x.base;
+      P("provKind").value = x.kind;
+    }
+    P("provRemove").disabled = !x.hasKey;
+    P("provKey").placeholder = x.hasKey ? "Clave guardada · pega otra para reemplazarla" : "Pega la clave; se guarda cifrada";
+    if (!providers.secure)
+      P("provStatus").textContent = "Este equipo no tiene llavero del sistema: las claves solo duran mientras Milo esté abierto.";
+  }
+  function wireProviders() {
+    if (!P("providersGroup") || wireProviders.done) return;
+    wireProviders.done = true;
+    const status = (text, error = false) => {
+      P("provStatus").textContent = text;
+      P("provStatus").className = error ? "error" : "";
+    };
+    P("provSelect").onchange = () => {
+      probed = null;
+      P("provModel").replaceChildren();
+      P("provUse").disabled = true;
+      status("");
+      renderProviders();
+    };
+    P("provSave").onclick = () => {
+      const x = currentProvider();
+      command("providerSave", { id: x.id, key: P("provKey").value, base: P("provBase").value, kind: P("provKind").value });
+      P("provKey").value = "";
+    };
+    P("provRemove").onclick = () => {
+      const x = currentProvider();
+      confirmAction("Quitar la clave de " + x.label, "Se borra de este equipo.", () => command("providerRemove", { id: x.id }), "Quitar");
+    };
+    P("provProbe").onclick = () => {
+      const x = currentProvider();
+      status("Buscando modelos…");
+      P("provProbe").disabled = true;
+      command("providerModels", { id: x.id });
+    };
+    P("provUse").onclick = () => {
+      if (running) return toast("Espera a que termine la respuesta.");
+      if (!probed || !P("provModel").value) return;
+      endpoint = { url: probed.base, model: P("provModel").value, provider: probed.id, vision: P("provVision").checked };
+      localStorage.setItem("nexo.server", JSON.stringify(endpoint));
+      serverLabel();
+      updateHeader();
+      renderChat();
+      status("Activo · " + endpoint.model + " · " + currentProvider().label);
+    };
+    command("providersGet");
+  }
+
   const previous = window.receive;
   window.receive = (type, data) => {
     if (type === "engineState") {
       state = data;
       if (!data.installing) installing = "";
       render();
+      return;
+    }
+    if (type === "providers") {
+      providers = data;
+      renderProviders();
+      return;
+    }
+    if (type === "providerModels" || type === "providerError") {
+      if (!P("provProbe")) return;
+      P("provProbe").disabled = false;
+      if (type === "providerError") {
+        P("provStatus").textContent = data;
+        P("provStatus").className = "error";
+        return;
+      }
+      probed = data;
+      P("provModel").replaceChildren(...data.models.map((id) => new Option(id, id)));
+      P("provUse").disabled = false;
+      P("provStatus").className = "";
+      P("provStatus").textContent = "Conexión correcta. Elige el modelo y pulsa Usar.";
       return;
     }
     if (type === "engineProgress") {
@@ -129,4 +219,5 @@
     return previous(type, data);
   };
   wire();
+  wireProviders();
 })();

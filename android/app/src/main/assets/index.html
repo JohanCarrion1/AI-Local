@@ -645,6 +645,31 @@
         </div>
         <small id="apiStatus" role="status"></small>
       </section>
+      <section class="settings-group" data-settings-panel="providers" data-desktop-only data-electron-only data-label="Proveedores de API" id="providersGroup">
+        <h3>Proveedores de IA en la nube</h3>
+        <p class="muted">Conecta tus propias claves de OpenAI, Anthropic, NVIDIA, Google Gemini, OpenRouter, Groq, DeepSeek, Mistral, xAI, Together u otro servidor compatible. Las claves se guardan cifradas en este equipo y nunca se muestran.</p>
+        <label for="provSelect">Proveedor</label>
+        <select id="provSelect"></select>
+        <div id="provCustom" class="hidden">
+          <label for="provBase">URL base (termina en /v1)</label>
+          <input id="provBase" type="url" placeholder="https://mi-servidor.example/v1" autocapitalize="none" spellcheck="false"/>
+          <label for="provKind">Formato de la API</label>
+          <select id="provKind"><option value="openai">Compatible con OpenAI</option><option value="anthropic">Anthropic (mensajes)</option></select>
+        </div>
+        <label for="provKey">Clave de API</label>
+        <input id="provKey" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Pega la clave; se guarda cifrada"/>
+        <div class="row">
+          <button id="provSave" class="primary">Guardar clave</button>
+          <button id="provRemove" class="quiet">Quitar</button>
+        </div>
+        <button class="secondary" id="provProbe">Probar y buscar modelos</button>
+        <label for="provModel">Modelo</label>
+        <select id="provModel"></select>
+        <label class="check"><input id="provVision" type="checkbox"/> El modelo admite imágenes</label>
+        <button id="provUse" class="primary" disabled>Usar este modelo en el chat</button>
+        <small>Al usarlo, los mensajes, los archivos de texto y los resultados de herramientas del contexto se envían al proveedor. Los datos locales no salen de tu equipo si usas un modelo local.</small>
+        <small id="provStatus" role="status"></small>
+      </section>
       <section class="settings-group" data-settings-panel="github" data-label="GitHub" id="githubGroup">
         <h3>GitHub</h3>
         <p class="muted">Conecta tu cuenta con un token para leer, buscar y editar tus repositorios, también los grandes. Necesita Internet.</p>
@@ -770,7 +795,7 @@
       <footer class="settings-footer">
       <small id="settingsStatus" role="status"
         >Los ajustes se guardan en este dispositivo.</small
-      ><small class="version">Milo · 2.17.0</small>
+      ><small class="version">Milo · 2.17.1</small>
       </footer>
     </dialog>
     <dialog

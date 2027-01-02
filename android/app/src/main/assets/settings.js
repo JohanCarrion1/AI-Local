@@ -5,7 +5,7 @@ let activeSettingsPanel;
 const groups = [
   ["profile"],
   ["appearance","reading","codeStyle","personal","mascot"],
-  ["models","server","engine","github","resources"],
+  ["models","server","providers","engine","github","resources"],
   ["studio","keyboard","voice","notifications","data"],
 ];
 const symbols = {
@@ -22,6 +22,7 @@ const symbols = {
   data:"M12 2 3 6v5q0 7 9 11 9-4 9-11V6Zm-4 9 3 3 5-5",
   server:"M3 3h18v7H3zm0 11h18v7H3zM7 6.5h1M7 17.5h1",
   github:"M6 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm0 14a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm12-14a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 8v8m0-2c0-4 12 1 12-6",
+  providers:"M7 18a5 5 0 1 1 .9-9.9A6 6 0 0 1 19 10a4 4 0 0 1-1 8Z",
   engine:"M4 4h16v16H4ZM8 8h8v8H8ZM12 1v3m0 16v3M1 12h3m16 0h3",
   studio:"M2 4h20v13H2Zm10 13v4m-5 0h10M8 4v13",
 };

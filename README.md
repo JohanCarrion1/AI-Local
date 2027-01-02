@@ -1,4 +1,4 @@
-# Milo 2.17.0 · Android, Windows y Linux
+# Milo 2.17.1 · Android, Windows y Linux
 
 Milo es el nuevo nombre de Nexo. La actualización para Android conserva el paquete `com.ailocal.app`, la firma de desarrollo, las preferencias, los modelos y las conversaciones. Cuatro piezas cerámicas iluminadas en ámbar identifican ambas ediciones.
 
@@ -24,6 +24,7 @@ Milo Desktop (`desktop/`, Electron) usa **la misma interfaz que el APK** más un
 - **Control total**: capas en GPU, contexto, caché KV f16/q8_0/q4_0, flash attention, hilos, lote, expertos MoE en RAM, slots en paralelo, mlock/mmap, varios modelos a la vez y argumentos extra de `llama-server` (no se pueden cambiar host, puerto ni clave).
 - **Servidor API compatible con OpenAI** (`/v1/models`, `/v1/chat/completions`, `/v1/completions`): puerto propio, clave opcional, red local solo con clave; sin clave rechaza peticiones de páginas web. Carga al vuelo los modelos instalados que se pidan por nombre.
 - **Documentos y carpetas**: adjunta PDF, Word, Excel y PowerPoint; la carpeta de trabajo permite listar, leer (también PDF y Office), **buscar texto**, crear y escribir archivos con confirmación. Exporta a PDF, Word, Excel, PowerPoint, HTML y Markdown.
+- **Proveedores en la nube** (Ajustes → *Proveedores de API*): OpenAI, Anthropic (API nativa de mensajes), NVIDIA NIM, Google Gemini, OpenRouter, Groq, DeepSeek, Mistral, xAI, Together o una URL propia. La clave se guarda cifrada con el llavero del sistema, solo se envía a la URL de su proveedor y nunca llega a la interfaz. Lista los modelos del proveedor y los usa en el chat.
 - **GitHub** con el mismo flujo del APK; el token se guarda cifrado con el llavero del sistema.
 
 Desarrollo: `cd desktop && npm ci && npm run bundle && npm run engines -- linux cpu vulkan && npm start`. Pruebas: `npm test` y `electron . --smoke` (con `MILO_TEST_GGUF` prueba también el motor y la API). Un único workflow (`android.yml`) compila y publica APK, Windows y Linux juntos.

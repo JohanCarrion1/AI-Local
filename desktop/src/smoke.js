@@ -42,6 +42,10 @@ async function run(host) {
   assert(visible, "El panel Motor no se muestra");
   ok("panel «Motor y API local» visible");
   await until(() => js('document.getElementById("engBackend").options.length>=4'), "variantes en el panel");
+  await until(() => js('document.getElementById("provSelect").options.length>=10'), "proveedores en el panel");
+  await js('openSettings("providers")');
+  assert(await until(() => js('(()=>{const p=document.querySelector("[data-settings-panel=providers]");return !!p && p.offsetParent!==null})()'), "panel de proveedores visible"), "panel proveedores");
+  ok("panel «Proveedores de API» visible con los proveedores");
   const studio = await js('!!document.querySelector("[data-settings-panel=studio]") && document.querySelector("[data-settings-panel=studio]").offsetParent!==null');
   assert(!studio, "El panel del editor de WinForms no debe verse en Electron");
   ok("panel de WinForms oculto");
@@ -71,6 +75,63 @@ async function run(host) {
   assert(pdfRead && /Hola desde Milo/.test(pdfRead.data.result), "lectura de PDF por la carpeta");
   ok("carpeta: búsqueda y lectura de PDF");
   host.workspace.close();
+
+  // 3b. Proveedores en la nube (servidores de prueba locales con el formato de OpenAI y de Anthropic)
+  const http = require("node:http");
+  const seen = [];
+  const fake = http.createServer((req, res) => {
+    let body = "";
+    req.on("data", (c) => (body += c));
+    req.on("end", () => {
+      seen.push({ url: req.url, headers: req.headers, body: body ? JSON.parse(body) : null });
+      if (req.method === "GET") {
+        res.writeHead(200, { "content-type": "application/json" });
+        return res.end(JSON.stringify({ data: [{ id: "modelo-b" }, { id: "modelo-a" }] }));
+      }
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      if (req.url.endsWith("/messages")) {
+        for (const e of [
+          { type: "content_block_delta", delta: { type: "thinking_delta", thinking: "pienso" } },
+          { type: "content_block_delta", delta: { type: "text_delta", text: "Hola " } },
+          { type: "content_block_delta", delta: { type: "text_delta", text: "Claude" } },
+          { type: "message_delta", delta: { stop_reason: "end_turn" } },
+        ]) res.write("event: " + e.type + "\ndata: " + JSON.stringify(e) + "\n\n");
+      } else {
+        for (const c of [{ content: "Hola " }, { content: "OpenAI" }, {}])
+          res.write("data: " + JSON.stringify({ choices: [{ delta: c, finish_reason: c.content ? null : "stop" }] }) + "\n\n");
+        res.write("data: [DONE]\n\n");
+      }
+      res.end();
+    });
+  });
+  await new Promise((r) => fake.listen(0, "127.0.0.1", r));
+  const fakeBase = "http://127.0.0.1:" + fake.address().port + "/v1";
+  try {
+    for (const [kind, expected] of [["openai", "Hola OpenAI"], ["anthropic", "Hola Claude"]]) {
+      await host.handle("providerSave", { id: "custom", key: "sk-secreto-" + kind, base: fakeBase, kind });
+      host.captured.length = 0;
+      await host.handle("providerModels", { id: "custom" });
+      const listed = host.captured.find((e) => e.type === "providerModels");
+      assert(listed && listed.data.models.join() === "modelo-a,modelo-b", "lista de modelos " + kind);
+      await host.handle("chat", { server: { url: fakeBase, model: "modelo-a" }, messages: [{ role: "system", content: "Sé breve" }, { role: "user", content: "hola" }], maxTokens: 50 });
+      const last = host.captured.filter((e) => e.type === "answer").at(-1);
+      assert(last && last.data.replace(/<\/?think>/g, "").endsWith(expected), "respuesta " + kind + ": " + JSON.stringify(last));
+      const call = seen.filter((r) => r.body).at(-1);
+      if (kind === "openai") assert(call.url === "/v1/chat/completions" && call.headers.authorization === "Bearer sk-secreto-openai" && call.body.messages[0].role === "system", "petición OpenAI");
+      else assert(call.url === "/v1/messages" && call.headers["x-api-key"] === "sk-secreto-anthropic" && call.headers["anthropic-version"] && call.body.system === "Sé breve" && call.body.messages.length === 1 && call.body.max_tokens === 50, "petición Anthropic: " + JSON.stringify(call.body));
+      assert(!JSON.stringify(host.captured).includes("sk-secreto"), "la clave no debe llegar a la interfaz");
+      ok("proveedor en la nube (" + kind + "): modelos, chat en streaming y clave protegida");
+    }
+    // Sin clave guardada, una URL ajena no recibe ninguna credencial.
+    host.providers.remove("custom");
+    seen.length = 0;
+    await host.handle("chat", { server: { url: fakeBase, model: "x" }, messages: [{ role: "user", content: "hola" }] });
+    const bare = seen.filter((r) => r.body).at(-1);
+    assert(!bare.headers.authorization && !bare.headers["x-api-key"], "no debe enviar credenciales sin proveedor");
+    ok("sin proveedor configurado no se envían credenciales");
+  } finally {
+    fake.close();
+  }
 
   // 4. Motor real
   const fixture = process.env.MILO_TEST_GGUF;

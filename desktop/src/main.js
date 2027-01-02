@@ -12,6 +12,7 @@ const { ApiServer } = require("./apiserver");
 const { Workspace } = require("./workspace");
 const docs = require("./docs");
 const { endpoint } = require("./endpoint");
+const { Providers, authHeaders, toAnthropic, anthropicEvent, trimBase } = require("./providers");
 
 const SMOKE = process.argv.includes("--smoke");
 const ORIGIN = "milo://app";
@@ -50,6 +51,12 @@ class Host {
     });
     this.engine.custom = this.store.custom;
     this.workspace = new Workspace();
+    this.providers = new Providers({
+      home: this.home,
+      canStore: () => !SMOKE && this.canStoreSecrets(),
+      encrypt: (t) => safeStorage.encryptString(t),
+      decrypt: (b) => safeStorage.decryptString(b),
+    });
     this.api = new ApiServer({ engine: this.engine, ensureModel: (name) => this.ensureModel(name), log: (m) => this.log(m) });
     this.generation = null;
     this.photo = { data: "", id: "" };
@@ -155,6 +162,9 @@ class Host {
       api: { ...this.store.api, running: this.api.running, url: this.api.url(), error: this.apiError },
     };
   }
+  sendProviders() {
+    this.send("providers", { list: this.providers.list(), secure: this.canStoreSecrets() });
+  }
   sendEngine() {
     this.send("engineState", this.engineState());
   }
@@ -200,8 +210,11 @@ class Host {
       const config = p.server || {};
       const uri = endpoint(val(config, "url"), "/chat/completions");
       const local = this.engine.byOrigin(uri.origin);
+      const base = trimBase(uri.href.slice(0, -"/chat/completions".length));
+      const cloud = local ? null : this.providers.match(base);
+      const anthropic = cloud?.provider.kind === "anthropic";
       if (val(p, "imageId")) {
-        if (!local || this.photo.id !== val(p, "imageId") || !this.photo.data) throw new Error("Vuelve a adjuntar la foto al modelo local.");
+        if (!(local || cloud) || this.photo.id !== val(p, "imageId") || !this.photo.data) throw new Error("Vuelve a adjuntar la foto.");
         const message = [...p.messages].reverse().find((m) => m && m.imageId === this.photo.id);
         message.content = [
           { type: "text", text: String(message.content ?? "") },
@@ -219,10 +232,16 @@ class Host {
       };
       if (s) Object.assign(body, { top_p: s.topP, top_k: s.topK, min_p: s.minP, repeat_penalty: s.repeat });
       if (local) body.cache_prompt = true;
-      const res = await fetch(uri, {
+      const target = anthropic ? new URL(base + "/messages") : uri;
+      if (anthropic) {
+        // Anthropic rechaza combinar varios parámetros de muestreo: solo se envía la temperatura elegida.
+        delete body.top_p, delete body.top_k, delete body.min_p, delete body.repeat_penalty;
+        if (!s && !creativity) delete body.temperature;
+      }
+      const res = await fetch(target, {
         method: "POST",
-        headers: { "content-type": "application/json", ...(local ? { authorization: "Bearer " + local.key } : {}) },
-        body: JSON.stringify(body),
+        headers: { "content-type": "application/json", ...(local ? { authorization: "Bearer " + local.key } : cloud ? authHeaders(cloud.provider, cloud.key) : {}) },
+        body: JSON.stringify(anthropic ? toAnthropic(body) : body),
         signal: control.signal,
         redirect: "error",
       });
@@ -230,7 +249,7 @@ class Host {
         let detail = "";
         try {
           const j = await res.json();
-          detail = String(j.error?.message || j.message || "").slice(0, 300);
+          detail = String(j.error?.message || j.message || "").slice(0, 300).split(cloud?.key || "\u0000").join("***");
         } catch {}
         throw new Error("El servidor respondió " + res.status + (detail ? ": " + detail : "."));
       }
@@ -271,6 +290,17 @@ class Host {
             try {
               json = JSON.parse(part);
             } catch {
+              continue;
+            }
+            if (anthropic) {
+              const ev = anthropicEvent(json);
+              if (ev.error) throw new Error(ev.error);
+              delta({ content: ev.content, reasoning_content: ev.reasoning });
+              if (ev.finish) reason = ev.finish;
+              if (Date.now() - last > 55) {
+                this.send("answer", output);
+                last = Date.now();
+              }
               continue;
             }
             if (json.timings?.predicted_per_second) tps = Math.round(json.timings.predicted_per_second * 10) / 10;
@@ -389,6 +419,7 @@ class Host {
         this.sendAccount();
         await this.sendCatalog();
         this.sendEngine();
+        this.sendProviders();
         break;
       case "settingsLayout":
       case "studioOptions":
@@ -485,6 +516,36 @@ class Host {
       case "fs":
         await this.folderAction(p);
         break;
+      // ---- proveedores en la nube ----
+      case "providersGet":
+        this.sendProviders();
+        break;
+      case "providerSave":
+        this.providers.save(val(p, "id"), { key: val(p, "key"), base: val(p, "base"), kind: val(p, "kind") });
+        if (!this.canStoreSecrets()) this.send("notice", "Este equipo no tiene llavero del sistema: la clave vale solo hasta cerrar Milo.");
+        this.sendProviders();
+        this.send("notice", "Proveedor guardado.");
+        break;
+      case "providerRemove":
+        this.providers.remove(val(p, "id"));
+        this.sendProviders();
+        break;
+      case "providerModels": {
+        const id = val(p, "id");
+        const provider = this.providers.preset(id);
+        const key = this.providers.keys[id];
+        if (!provider.base) throw new Error("Escribe la URL del servidor.");
+        if (!key && id !== "custom") throw new Error("Guarda primero la clave de este proveedor.");
+        const url = endpoint(provider.base, "/models");
+        const res = await fetch(url, { headers: key ? authHeaders(provider, key) : {}, signal: AbortSignal.timeout(20000), redirect: "error" });
+        if (res.status === 401 || res.status === 403) throw new Error("El proveedor rechazó la clave (" + res.status + ").");
+        if (!res.ok) throw new Error("El proveedor respondió " + res.status + ".");
+        const list = (await res.json()).data || [];
+        const models = list.map((m) => String(m.id || m.name || "").replace(/^models\//, "")).filter(Boolean).sort();
+        if (!models.length) throw new Error("El proveedor no devolvió modelos.");
+        this.send("providerModels", { id, base: provider.base, models });
+        break;
+      }
       // ---- motor y API local ----
       case "engineGet":
         if (!this.gpus.length) this.gpus = await nvidiaInfo();
@@ -564,6 +625,7 @@ class Host {
     } else if (op === "serverModels") this.send("serverError", message);
     else if (op === "api") this.send("apiResult", { id: val(p, "id"), error: message });
     else if (op === "fs") this.send("fsresult", { id: val(p, "id"), ok: false, error: message });
+    else if (op.startsWith("provider")) this.send("providerError", message);
     else if (op === "connect") this.send("githubError", { action: op, message });
     else this.send("error", message);
   }
