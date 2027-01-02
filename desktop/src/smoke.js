@@ -117,9 +117,11 @@ async function run(host) {
   await host.handle("apiConfig", { api: { on: false, port, lan: false, key: "" } });
   assert(!host.api.running, "API no se detuvo");
   // Sin clave, un navegador no puede usar el modelo.
-  await host.handle("apiConfig", { api: { on: true, port, lan: false, key: "" } });
-  assert((await fetch(base + "/models", { headers: { origin: "https://evil.example" } })).status === 403, "sin clave debe bloquear navegadores");
-  await host.handle("apiConfig", { api: { on: false, port, lan: false, key: "" } });
+  const open = await freePort();
+  await host.handle("apiConfig", { api: { on: true, port: open, lan: false, key: "" } });
+  assert(host.api.running, "API sin clave no arrancó: " + host.apiError);
+  assert((await fetch("http://127.0.0.1:" + open + "/v1/models", { headers: { origin: "https://evil.example", connection: "close" } })).status === 403, "sin clave debe bloquear navegadores");
+  await host.handle("apiConfig", { api: { on: false, port: open, lan: false, key: "" } });
   ok("API cerrada a páginas web cuando no hay clave");
 
   // 6. Descarga de memoria

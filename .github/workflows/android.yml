@@ -85,7 +85,7 @@ jobs:
           MILO_NO_SANDBOX: "1"
         run: |
           set +e
-          timeout 600 xvfb-run -a "${{ matrix.unpacked }}" --smoke --disable-gpu
+          timeout 600 xvfb-run -a "${{ matrix.unpacked }}" --smoke --disable-gpu --no-sandbox
           code=$?
           cat "$MILO_SMOKE_LOG" || true
           exit $code
