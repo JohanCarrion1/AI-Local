@@ -1,7 +1,7 @@
 {
   "name": "milo-desktop",
   "productName": "Milo",
-  "version": "2.17.0",
+  "version": "2.17.1",
   "description": "Milo Desktop: asistente de IA local para Windows y Linux, basado en llama.cpp",
   "author": "Johan Carrion <noreply@users.noreply.github.com>",
   "homepage": "https://github.com/JohanCarrion1/AI-Local",
