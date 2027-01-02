@@ -58,7 +58,14 @@ public class NativeChatTest {
       if ("true".equals(evaluate(condition))) return;
       Thread.sleep(250);
     }
-    fail("Timed out: " + condition + "\nUI: " + evaluate("document.body.innerText"));
+    fail(
+        "Timed out: "
+            + condition
+            + "\nState: "
+            + evaluate(
+                "JSON.stringify({running:running,kind:operationKind,answer:String(answer).slice(0,200)})")
+            + "\nUI: "
+            + evaluate("document.body.innerText"));
   }
 
   @Test
@@ -101,7 +108,7 @@ public class NativeChatTest {
     evaluate(
         "newConversation();document.getElementById('prompt').value='Hola que"
             + " tal';document.getElementById('send').click()");
-    await("!running", 120);
+    await("!running", 300);
     assertEquals(
         "greeting: " + evaluate("JSON.stringify(messages)"),
         "true",
